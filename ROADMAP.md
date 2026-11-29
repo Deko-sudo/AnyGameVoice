@@ -1,5 +1,16 @@
 # Roadmap
 
+## v0.1.1 — Rust interface (in progress)
+
+Version 0.1.1 will ship the full studio interface migration to Rust. Python continues to run the local server and dubbing pipeline. The browser build generates its HTML, CSS and WebAssembly bindings from the maintained sources.
+
+- [x] Port dubbing controls, navigation, dialogue rows and character voice assignments.
+- [ ] Finish project loading, playback, automatic jobs, the model picker and component setup.
+- [ ] Port appearance, custom palettes, screen layout and the remaining styles. Remove the transitional JavaScript loader and bridges.
+- [ ] Verify existing project files, the 120 built-in palettes, custom themes and the dubbing workflow in the browser and Tauri. Compare with the stable version before merging into `main` and tagging `v0.1.1`.
+
+The [UI migration contract](docs/rust-ui-contract.md) describes the interfaces and rollback checks.
+
 ## Completed
 
 - [x] Project initialization
@@ -20,10 +31,10 @@
 - [x] Translation (provider router, `translate` CLI, `mod --translate-to`)
 - [x] Tauri desktop shell scaffold + `/api/mod` background jobs
 - [x] Native single-file bundle (PyInstaller, Tauri sidecar wiring)
+- [x] [v0.1.0 release](https://github.com/Deko-sudo/AnyGameVoice/releases/tag/v0.1.0)
 
 ## Next
 
 - [ ] Unity AssetBundle / Unreal .pak *text* extraction (needs unpackers)
 - [ ] Lip-sync timing export
 - [ ] Auto-updater + signed releases
-- [ ] v0.1.0 tag + release bundles (Windows/Linux/macOS via CI)
