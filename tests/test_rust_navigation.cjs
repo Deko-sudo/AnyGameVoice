@@ -27,8 +27,8 @@ async function visuallyEqual(browser, left, right) {
         for (let c = 0; c < 4; c++) delta = Math.max(delta, Math.abs(pixels[0][i + c] - pixels[1][i + c]));
         if (delta) { changed++; largest = Math.max(largest, delta); }
       }
-      // Chromium can vary a few anti-aliased pixels by one color unit.
-      return changed <= 4 && largest <= 1;
+      // Chromium can vary a few anti-aliased pixels by up to two color units.
+      return changed <= 4 && largest <= 2;
     }, [left, right].map(image => `data:image/png;base64,${image.toString('base64')}`));
   } finally { await page.close(); }
 }

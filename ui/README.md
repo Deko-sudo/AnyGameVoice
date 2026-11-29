@@ -4,8 +4,8 @@ Run `python app/main.py ui 8000` and open http://127.0.0.1:8000.
 See [the user guide](../docs/user_guide.md) for supported games and automatic setup.
 
 `ui-rust/src/` owns project state, game selection, playback and automatic
-selection and jobs; `setup-components.js` handles explicit component installation
-and restoring its progress after a page reload. The UI has no CDN dependencies.
+selection, jobs and component installation, including progress recovery after
+a page reload. The UI has no CDN dependencies.
 
 The normal launch opens this studio on port 8000. Studio requests use the /api/studio prefix. Existing CLI and /api/mod clients keep their Phase 1.5 report and manifest formats.
 

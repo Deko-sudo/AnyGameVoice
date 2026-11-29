@@ -10,6 +10,7 @@ mod navigation;
 mod picker;
 mod player;
 mod project;
+mod setup;
 
 #[wasm_bindgen(start)]
 pub fn start() -> Result<(), JsValue> {

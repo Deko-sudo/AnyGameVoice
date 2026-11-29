@@ -89,6 +89,11 @@ class Fixture:
             return {"ready": True, "path": GAME, "engine": "renpy", "lines": LINES, "total": len(LINES),
                     "characters": [{"name": name, "count": 4} for name in ("mira", "lev")],
                     "suggested_out": OUTPUT, "language": "en", "install_supported": True}
+        if path == "setup/plan":
+            return {"supported": True, "ready": False, "note": "Fixture plan", "download_bytes": 1048576,
+                    "components": [{"id": "voice", "name": "Fixture voice", "needed": True,
+                                    "download_bytes": 1048576, "license": "Fixture license",
+                                    "note": "Fixture note", "source": "https://huggingface.co/example/fixture"}]}
         if path == "project/voice-blend":
             return body
         if path in ("auto", "mod"):
@@ -262,6 +267,9 @@ def exercise(browser, base):
         expect(rows.first.locator("button")).to_have_count(0)
         snapshots.append(rows.all_text_contents())
         project = character_project(page, fixture)
+        page.locator("#setup-button").click()
+        expect(page.locator("#setup-dialog")).to_be_visible()
+        images["setup"] = component_screens(page, "#setup-dialog")
         assert not errors, errors
         assert [path for path, _ in fixture.requests] == ["auto", "mod"]
         trial, translation = (body for _, body in fixture.requests)
@@ -291,7 +299,7 @@ def main():
             assert results[0][:2] == results[1][:2], "Rendered rows or requests differ from rollback"
             different = [key for key, image in results[0][2].items() if results[1][2][key] != image]
             assert not different, f"Table screenshots differ for {different}"
-            print("Matching requests, rows and 24 table/folder screenshots", flush=True)
+            print("Matching requests, rows and 36 table/folder/setup screenshots", flush=True)
         finally:
             browser.close()
 
