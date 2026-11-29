@@ -1,6 +1,7 @@
 use wasm_bindgen::prelude::*;
 
 mod material_select;
+mod navigation;
 
 #[wasm_bindgen(start)]
 pub fn start() -> Result<(), JsValue> {

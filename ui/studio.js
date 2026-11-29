@@ -109,6 +109,10 @@ function updateControls() {
 }
 function setTab(tab) {
   state.tab = tab;
+  if (window.agvRustSetTab) {
+    try { window.agvRustSetTab(tab); return; }
+    catch (error) { console.error('Rust navigation unavailable; using standard navigation.', error); }
+  }
   ['dialogue', 'voices', 'jobs', 'research'].forEach(name => {
     $(`${name}-panel`).hidden = name !== tab;
     const button = document.querySelector(`[data-tab="${name}"]`);
