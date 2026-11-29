@@ -1,4 +1,4 @@
-//! Dubbing controls and request construction. The studio still owns project state.
+//! Dubbing controls and request construction using the canonical Rust project state.
 use js_sys::{Array, Function, Object, Reflect};
 use std::cell::{Cell, RefCell};
 use wasm_bindgen::{closure::Closure, prelude::*, JsCast};
@@ -80,8 +80,19 @@ fn method(object: &JsValue, name: &str, args: &[JsValue]) -> Result<JsValue, JsV
     }
     function.dyn_into::<Function>()?.apply(object, &args_array)
 }
-fn bridge() -> JsValue {
-    get(&win().into(), "agvDubbingStudio")
+#[wasm_bindgen]
+extern "C" {
+    fn generate(trial: bool, text_only: bool) -> js_sys::Promise;
+    #[wasm_bindgen(js_name = renderVoiceOptions)]
+    fn render_voice_options();
+}
+fn selected_voice() -> String {
+    let selected = value("voice-select");
+    if selected.is_empty() {
+        value("voice-path").trim().into()
+    } else {
+        selected
+    }
 }
 fn model(name: &str, args: &[JsValue]) -> Result<JsValue, JsValue> {
     method(&get(&win().into(), "agvModels"), name, args)
@@ -231,9 +242,8 @@ pub fn sync_dubbing() -> Result<(), JsValue> {
         matches!(provider.as_str(), "" | "ollama" | "opencode"),
     );
     hidden("dub-text", target.is_empty());
-    let snapshot = method(&bridge(), "voiceSnapshot", &[])?;
-    let path = string(&snapshot, "path");
-    let voices = Array::from(&get(&snapshot, "voices"));
+    let path = selected_voice();
+    let voices = crate::project::voices();
     let mut voice = path
         .rsplit(['/', '\\'])
         .next()
@@ -254,7 +264,9 @@ pub fn sync_dubbing() -> Result<(), JsValue> {
         if selected.is_some_and(|item| !matches(&item)) {
             voice.push_str(" · выберите голос для этого языка");
         } else if path.is_empty() {
-            voice = if get(&snapshot, "piper").as_bool().unwrap_or(false)
+            voice = if get(&crate::project::engines(), "piper")
+                .as_bool()
+                .unwrap_or(false)
                 && voices.iter().any(|item| matches(&item))
             {
                 "доступен для автоподбора"
@@ -306,8 +318,7 @@ pub fn dubbing_request(trial: bool) -> Result<JsValue, JsValue> {
         return Err(error("Укажите HTTP(S)-адрес API без ключей и параметров."));
     }
     if provider != "ollama" {
-        let snapshot = method(&bridge(), "voiceSnapshot", &[])?;
-        let count = get(&snapshot, "lineCount").as_f64().unwrap_or(0.0) as usize;
+        let count = crate::dialogue::line_count();
         let host = if base.is_empty() {
             selected_option("dub-provider")
         } else {
@@ -380,10 +391,32 @@ pub fn mount_dubbing() -> Result<(), JsValue> {
                     }
                     if id == "dub-direction" {
                         let target = value("dub-direction");
-                        method(&bridge(), "targetChanged", &[target.into()])?;
+                        crate::project::set_preferred_target(Some(target.clone()));
+                        if !target.is_empty() {
+                            set_value("voice-language", &target);
+                            let selected = selected_voice();
+                            if input("auto-mode").checked() {
+                                if let Some(voice) = crate::project::voices()
+                                    .iter()
+                                    .find(|voice| string(voice, "path") == selected)
+                                {
+                                    if string(&voice, "engine") == "piper"
+                                        && string(&voice, "language")
+                                            .split(['-', '_'])
+                                            .next()
+                                            .unwrap_or("")
+                                            != target
+                                    {
+                                        set_value("voice-path", "");
+                                        set_value("voice-select", "");
+                                        render_voice_options();
+                                    }
+                                }
+                            }
+                        }
                         model("refreshDubbingVoices", &[])?;
                     }
-                    method(&bridge(), "updateControls", &[])?;
+                    crate::dialogue::update_controls();
                     Ok(())
                 })())
             })?;
@@ -392,10 +425,16 @@ pub fn mount_dubbing() -> Result<(), JsValue> {
             report(model("openConnectionPicker", &[]).map(|_| ()))
         })?;
         listen("dub-text", "click", |_| {
-            report(method(&bridge(), "translate", &[]).map(|_| ()))
+            let _ = generate(false, true);
         })?;
         listen("dub-trial", "click", |_| {
-            report(method(&bridge(), "trial", &[]).map(|_| ()))
+            if input("auto-mode").checked() {
+                wasm_bindgen_futures::spawn_local(async {
+                    report(crate::automatic::auto_start(false, true).await);
+                });
+            } else {
+                let _ = generate(true, false);
+            }
         })?;
         sync_dubbing()
     })();

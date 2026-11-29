@@ -10,7 +10,7 @@ const PAGE_SIZE: usize = 6;
 #[wasm_bindgen]
 extern "C" {
     pub(crate) fn icon(name: &str) -> Element;
-    pub(crate) fn preview(line: JsValue, force_synthesis: bool);
+
     #[wasm_bindgen(js_name = updateControls)]
     pub(crate) fn update_controls();
 }
@@ -82,6 +82,7 @@ struct Output {
 struct Dialogue {
     lines: Vec<Line>,
     results: HashMap<String, Output>,
+    job_id: u32,
     page: usize,
     ready_only: bool,
 }
@@ -136,7 +137,7 @@ pub fn preview_text() -> String {
 }
 
 #[wasm_bindgen]
-pub fn replace_results(rows: Array) {
+pub fn replace_results(rows: Array, job_id: u32) {
     let results = rows
         .iter()
         .map(|row| {
@@ -155,7 +156,11 @@ pub fn replace_results(rows: Array) {
             )
         })
         .collect();
-    TABLE.with(|table| table.borrow_mut().results = results);
+    TABLE.with(|table| {
+        let mut table = table.borrow_mut();
+        table.results = results;
+        table.job_id = job_id;
+    });
 }
 
 #[wasm_bindgen]
@@ -362,7 +367,7 @@ pub fn mount_dialogue() -> Result<(), JsValue> {
                     let line =
                         TABLE.with(|t| t.borrow().lines.get(index).map(|l| l.original.clone()));
                     if let Some(line) = line {
-                        preview(line, false);
+                        crate::player::launch_preview(line, false);
                     }
                 }
             }
@@ -370,5 +375,22 @@ pub fn mount_dialogue() -> Result<(), JsValue> {
         })?);
         *events.borrow_mut() = listeners;
         Ok(())
+    })
+}
+
+pub(crate) fn audio_path(line: &JsValue) -> Option<String> {
+    TABLE.with(|table| {
+        let table = table.borrow();
+        table
+            .results
+            .get(&key(line, field(line, "text")))
+            .filter(|output| output.status == "done")
+            .map(|output| {
+                format!(
+                    "/api/studio/mod/{}/audio/{}",
+                    table.job_id,
+                    string(&output.original, "id")
+                )
+            })
     })
 }

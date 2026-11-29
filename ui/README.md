@@ -3,7 +3,7 @@
 Run `python app/main.py ui 8000` and open http://127.0.0.1:8000.
 See [the user guide](../docs/user_guide.md) for supported games and automatic setup.
 
-`studio.js` owns project state and generation; `automatic.js` handles automatic
+`ui-rust/src/` owns project state, game selection, playback and automatic
 selection and jobs; `setup-components.js` handles explicit component installation
 and restoring its progress after a page reload. The UI has no CDN dependencies.
 

@@ -201,9 +201,9 @@ async function functional(browser, mode) {
     });
 
     await check(`${tag}: disabled-состояние синхронизируется`, async () => {
-      await page.evaluate(() => { state.busy = true; updateControls(); });
+      await page.evaluate(() => { studioRust.set_busy(true); updateControls(); });
       assert.equal(await page.locator('#dub-direction + button').isDisabled(), true);
-      await page.evaluate(() => { state.busy = false; updateControls(); });
+      await page.evaluate(() => { studioRust.set_busy(false); updateControls(); });
       assert.equal(await page.locator('#dub-direction + button').isDisabled(), false);
     });
 

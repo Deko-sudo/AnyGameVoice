@@ -1,5 +1,5 @@
 use wasm_bindgen::{prelude::*, JsCast};
-use web_sys::{Document, Element, Event};
+use web_sys::{Document, Element, Event, EventTarget};
 
 pub(crate) fn doc() -> Document {
     web_sys::window().unwrap().document().unwrap()
@@ -28,7 +28,7 @@ pub(crate) fn node(
 }
 
 pub(crate) struct Listener {
-    element: Element,
+    element: EventTarget,
     kind: &'static str,
     callback: Closure<dyn FnMut(Event)>,
 }
@@ -42,10 +42,11 @@ impl Drop for Listener {
 
 impl Listener {
     pub(crate) fn new(
-        element: Element,
+        element: impl Into<EventTarget>,
         kind: &'static str,
         handle: impl Fn(Event) -> Result<(), JsValue> + 'static,
     ) -> Result<Self, JsValue> {
+        let element = element.into();
         let callback = Closure::wrap(Box::new(move |event| {
             if let Err(e) = handle(event) {
                 web_sys::console::error_1(&e);

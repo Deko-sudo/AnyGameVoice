@@ -9,7 +9,7 @@
   const bytes = value => `${(value / 1024 ** 2).toFixed(1)} МБ`;
 
   function sync() {
-    $('setup-button').disabled = state.busy || state.setupBusy || state.loading || running();
+    $('setup-button').disabled = studioRust.is_busy() || studioRust.setup_busy() || studioRust.is_loading() || running();
     $('setup-language').disabled = !!task;
     $('setup-install').disabled = !!task || !plan?.supported || !plan?.components.some(item => item.needed);
     $('setup-manual').disabled = !!task;
@@ -33,7 +33,7 @@
     const current = ++revision;
     plan = null; sync();
     $('setup-status').textContent = 'Проверяем установленные компоненты…';
-    params = {language: $('setup-language').value, engine: ['renpy','source_lostcoast','rpgmaker','godot'].includes(state.engine) ? state.engine : 'renpy', sdk: $('renpy-sdk').value.trim()};
+    params = {language: $('setup-language').value, engine: ['renpy','source_lostcoast','rpgmaker','godot'].includes(studioRust.game_engine()) ? studioRust.game_engine() : 'renpy', sdk: $('renpy-sdk').value.trim()};
     try {
       const result = await api('/api/studio/setup/plan', params);
       if (current !== revision) return;
@@ -54,13 +54,13 @@
     try { sessionStorage.setItem('agv-component-setup', JSON.stringify(context)); } catch {}
   }
   function finishTask() {
-    task = null; state.setupBusy = false;
+    task = null; studioRust.set_setup_busy(false);
     try { sessionStorage.removeItem('agv-component-setup'); } catch {}
   }
   function releaseTask() {
     // loadGame rejects while setupBusy; keep the saved context until it finishes
     // so a page reload during restoration can retry safely.
-    task = null; state.setupBusy = false;
+    task = null; studioRust.set_setup_busy(false);
   }
   async function poll() {
     if (!task) return;
@@ -85,12 +85,12 @@
         if (context.resume) {
           $('setup-dialog').close();
           if (context.resume === 'demo') { finishTask(); updateControls(); sync(); await openDemo(); return; }
-          if (state.game && context.project?.path && state.game !== context.project.path) {
+          if (studioRust.game_path() && context.project?.path && studioRust.game_path() !== context.project.path) {
             finishTask(); updateControls(); sync();
             notice('Подготовка завершена. Откройте исходный проект и повторите запуск.', 'error');
             return;
           }
-          if (!state.game && context.project?.path) {
+          if (!studioRust.game_path() && context.project?.path) {
             const project = context.project;
             $('auto-mode').checked = project.automatic !== false;
             $('tts-engine').value = project.engine;
@@ -111,17 +111,17 @@
             $('worker-count').value = project.workers || 1;
             $('output-path').value = project.out;
             studioRust.replace_assignments(project.character_voices);
-            state.voiceBlend = project.voice_blend || defaultVoiceBlend();
+            studioRust.set_voice_blend(project.voice_blend || defaultVoiceBlend());
             renderVoiceOptions();
           }
-          if (context.project?.path && state.game !== context.project.path) {
+          if (context.project?.path && studioRust.game_path() !== context.project.path) {
             finishTask(); updateControls(); sync();
             notice('Проект не восстановлен. Откройте его и повторите запуск.', 'error');
             return;
           }
           finishTask(); updateControls(); sync();
-          if (state.game && context.resume === 'selected') await window.agvAuto.start(true);
-          else if (state.game && $('auto-mode').checked) await window.agvAuto.start();
+          if (studioRust.game_path() && context.resume === 'selected') await window.agvAuto.start(true);
+          else if (studioRust.game_path() && $('auto-mode').checked) await window.agvAuto.start();
         } else {
           finishTask();
         }
@@ -132,7 +132,7 @@
       updateControls(); sync();
     } catch (error) {
       if (error.status === 404 || !task) {
-        task = null; state.setupBusy = false;
+        task = null; studioRust.set_setup_busy(false);
         try { sessionStorage.removeItem('agv-component-setup'); } catch {}
         updateControls(); sync();
         $('setup-status').textContent = error.status === 404 ? 'Сервер перезапущен. Откройте подготовку повторно: завершённые загрузки сохранены.' : friendlyError(error);
@@ -149,8 +149,8 @@
     $('setup-install').disabled = true;
     try {
       const response = await api('/api/studio/setup', {...params, components: plan.components.filter(item => item.needed).map(item => item.id), allow_downloads: true});
-      task = {id: response.task_id, resume, params: {...params}, plan, project: state.game ? settings() : null};
-      saveTask(task); state.setupBusy = true;
+      task = {id: response.task_id, resume, params: {...params}, plan, project: studioRust.game_path() ? settings() : null};
+      saveTask(task); studioRust.set_setup_busy(true);
       updateControls(); sync(); await poll();
     } catch (error) { $('setup-status').textContent = friendlyError(error); sync(); }
   });
@@ -170,7 +170,7 @@
       const data = await api(`/api/studio/setup/${context.id}`);
       $('setup-language').value = context.params?.language || data.result?.language || 'ru';
       if (context.plan) { plan = context.plan; params = context.params; renderPlan(); }
-      task = context; state.setupBusy = true; updateControls(); sync();
+      task = context; studioRust.set_setup_busy(true); updateControls(); sync();
       $('setup-dialog').showModal(); await poll();
     } catch {
       try { sessionStorage.removeItem('agv-component-setup'); } catch {}

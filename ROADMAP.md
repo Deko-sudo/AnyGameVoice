@@ -5,7 +5,8 @@
 Version 0.1.1 will ship the full studio interface migration to Rust. Python continues to run the local server and dubbing pipeline. The browser build generates its HTML, CSS and WebAssembly bindings from the maintained sources.
 
 - [x] Port dubbing controls, navigation, dialogue rows and character voice assignments.
-- [ ] Finish project loading, playback, automatic jobs, the model picker and component setup.
+- [x] Port game and folder selection, project loading, playback and automatic job recovery.
+- [ ] Finish manual task rendering, JSON editing, the model picker and component setup.
 - [ ] Port appearance, custom palettes, screen layout and the remaining styles. Remove the transitional JavaScript loader and bridges.
 - [ ] Verify existing project files, the 120 built-in palettes, custom themes and the dubbing workflow in the browser and Tauri. Compare with the stable version before merging into `main` and tagging `v0.1.1`.
 

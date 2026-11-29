@@ -13,6 +13,13 @@ try {
   await rust.default();
   Object.assign(window, {
     studioRust: rust,
+    agvAuto: {start: rust.auto_start, remember: rust.remember_job, restore: rust.auto_restore,
+      prepare: rust.auto_prepare, issue: rust.auto_issue, loaded: rust.auto_loaded,
+      job: rust.auto_job, reset: rust.auto_reset},
+    running: rust.running,
+    preview: rust.preview_audio,
+    defaultVoiceBlend: rust.default_voice_blend,
+    loadGame: rust.load_game,
     speakerName: rust.speaker_name,
     setView: rust.set_view,
     renderLines: rust.render_lines,
@@ -24,7 +31,10 @@ try {
     syncDubbing: rust.sync_dubbing,
     dubbingRequest: rust.dubbing_request,
   });
-  for (const src of ['/assets/studio.js?v=0.1.1-20', '/assets/model-studio.js?v=0.1.1-32', '/assets/automatic.js?v=0.1.1-15', '/assets/setup-components.js?v=0.1.1-13']) await loadScript(src);
+  for (const src of ['/assets/studio.js?v=0.1.1-20', '/assets/model-studio.js?v=0.1.1-32', '/assets/setup-components.js?v=0.1.1-13']) await loadScript(src);
+  rust.mount_automatic();
+  rust.mount_player();
+  rust.mount_picker();
   rust.mount_cast();
   rust.mount_dialogue();
   rust.mount_navigation();

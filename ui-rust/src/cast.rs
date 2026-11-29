@@ -1,5 +1,5 @@
 //! Character voice assignments belong to the project, including actors with custom model paths.
-use crate::dialogue::{first_speaker_line, icon, preview, update_controls};
+use crate::dialogue::{first_speaker_line, icon, update_controls};
 use crate::dom::{by_id, doc, node, Listener};
 use js_sys::{Array, JsString, Object, Reflect};
 use std::cell::RefCell;
@@ -239,7 +239,7 @@ pub fn mount_cast() -> Result<(), JsValue> {
                         .closest("[data-speaker]")?
                         .and_then(|row| row.get_attribute("data-speaker"))
                     {
-                        preview(first_speaker_line(&speaker), true);
+                        crate::player::launch_preview(first_speaker_line(&speaker), true);
                     }
                 }
                 Ok(())

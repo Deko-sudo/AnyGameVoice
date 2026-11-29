@@ -38,7 +38,7 @@
   } catch { /* Settings stay in this tab if storage is unavailable. */ }
   const verifiedVoices = new Set();
   const fits = {recommended: 'С запасом', tight: 'На пределе', unsupported: 'Не подходит', unknown: 'Нужна проверка'};
-  const occupied = () => state.busy || state.setupBusy || state.loading || running();
+  const occupied = () => studioRust.is_busy() || studioRust.setup_busy() || studioRust.is_loading() || running();
   const selectedResearch = () => plan?.research.find(item => item.id === $('research-model').value);
   const savedCloudResearch = () => welcomePreferences?.mode === 'cloud' && welcomePreferences.cloudResearch &&
     (welcomePreferences.cloudProvider === 'openrouter' ||
@@ -49,14 +49,14 @@
   const readiness = item => item.launch_verified ? 'Пробная запись выполнена' : item.installed && item.engine==='xtts' ? 'Движок установлен · веса требуют проверки' : item.installed ? 'Установлена · запуск не проверен' : 'Нужно установить';
   function syncControls() {
     const selected = selectedResearch();
-    for (const id of ['research-model','research-title-input','research-search','research-source-url','research-source-text','research-key','reference-character','reference-actor','reference-path','reference-protected']) $(id).disabled = occupied() || pending || !state.game;
+    for (const id of ['research-model','research-title-input','research-search','research-source-url','research-source-text','research-key','reference-character','reference-actor','reference-path','reference-protected']) $(id).disabled = occupied() || pending || !studioRust.game_path();
     $('choose-models').disabled = occupied() || pending || !plan;
     $('refresh-model-plan').disabled = occupied() || pending;
     $('models-setup').disabled = occupied() || pending;
     $('welcome-open').disabled = occupied();
     $('welcome-catalog').disabled = !plan || pending;
     const ready = activeCloudResearch() || (selected?.installed && selected.fit === 'recommended' && !selected.manual_only);
-    $('run-research').disabled = occupied() || pending || !state.game || !ready;
+    $('run-research').disabled = occupied() || pending || !studioRust.game_path() || !ready;
     $('apply-reference').disabled = occupied() || pending || !studioRust.roster().length;
     document.querySelectorAll('.research-sample,.cast-finding button').forEach(button=>{button.disabled=occupied();});
     document.querySelectorAll('#model-picker input').forEach(input => { input.disabled = occupied() || pending || input.dataset.unavailable === '1'; });
@@ -881,13 +881,13 @@
     renderResearchOptions();
     if (autoselect && plan.selected_tts) applyTTS(plan.selected_tts);
     else {
-      const name = state.voices.find(voice => voice.path === selectedVoice())?.name || selectedVoice() || $('tts-engine').selectedOptions[0].textContent;
+      const name = studioRust.voices().find(voice => voice.path === selectedVoice())?.name || selectedVoice() || $('tts-engine').selectedOptions[0].textContent;
       const xtts = !$('auto-mode').checked && $('tts-engine').value === 'xtts';
       $('recommended-voice').textContent = selectedVoice() || xtts ? name : plan.selected_tts?.name || 'Голос не установлен';
       $('recommended-voice-note').textContent = selectedVoice()
         ? 'Текущий выбор сохранён · проверьте пробной записью'
         : xtts
-          ? state.engines.xtts ? 'Назначьте WAV-образец персонажу' : 'Сначала установите XTTS и назначьте образец актёра'
+          ? studioRust.engines().xtts ? 'Назначьте WAV-образец персонажу' : 'Сначала установите XTTS и назначьте образец актёра'
           : plan.selected_tts ? 'Доступный обычный голос · без клонирования' : 'Откройте подготовку компонентов';
     }
     const oldSearch = $('research-search').value;
@@ -919,11 +919,11 @@
       ? requested : welcomePreferences ? '' : plan?.selected_research || plan?.suggested_research || '';
   }
   async function refresh(autoselect = false) {
-    const current = ++epoch; const game = state.game;
+    const current = ++epoch; const game = studioRust.game_path();
     pending = true; $('model-overview').hidden = false; $('machine-summary').textContent = 'Проверяем свободную память, локальные голоса и Ollama…'; syncControls();
     try {
       const data = await api('/api/studio/models/plan', {language: $('voice-language').value});
-      if (current !== epoch || game !== state.game) return;
+      if (current !== epoch || game !== studioRust.game_path()) return;
       plan = data;
       if (!game && !occupied() && welcomePreferences?.voice && !selectedVoice()) chooseWelcomeVoice(welcomePreferences.voice);
       for (const item of plan.tts) item.launch_verified=verifiedVoices.has(JSON.stringify([item.engine,item.voice]));
@@ -987,7 +987,7 @@
     }
     if ($('research-search').value === 'none' && !sources.length) { $('research-state').textContent = 'Добавьте ссылку и выдержку или выберите настроенный интернет-поиск.'; return; }
     const cloud = activeCloudResearch();
-    const request = {path:state.game,title:$('research-title-input').value.trim(),model:$('research-model').value,search:$('research-search').value,sources};
+    const request = {path:studioRust.game_path(),title:$('research-title-input').value.trim(),model:$('research-model').value,search:$('research-search').value,sources};
     if (cloud) {
       request.model = cloud.cloudResearch;
       request.provider = cloud.cloudProvider;
@@ -996,12 +996,12 @@
         (cloud.cloudProvider === 'openrouter' ? routerSessionKey :
           request.base_url && request.base_url === customSessionKey?.baseUrl ? customSessionKey.token : '');
     }
-    state.busy = true; updateControls(); $('research-state').textContent = 'Исследуем источники. Это может занять несколько минут…';
+    studioRust.set_busy(true); updateControls(); $('research-state').textContent = 'Исследуем источники. Это может занять несколько минут…';
     try {
       report = await api('/api/studio/research', request);
       renderReport(); $('research-state').textContent = `Отчёт готов. Кандидатов: ${report.cast.length}. Реплик для сравнения: ${report.samples.length}.`;
     } catch (error) { $('research-state').textContent = friendlyError(error); }
-    finally { state.busy = false; updateControls(); }
+    finally { studioRust.set_busy(false); updateControls(); }
   });
   $('reference-form').addEventListener('submit', async event => {
     event.preventDefault(); if ($('apply-reference').disabled) return;
@@ -1009,23 +1009,23 @@
     if (!studioRust.roster().some(item => item.name === character)) return;
     const path = $('reference-path').value.trim();
     const protectedReference = $('reference-protected').checked;
-    state.busy = true; updateControls();
+    studioRust.set_busy(true); updateControls();
     try {
       const data = await api('/api/studio/reference/validate', {path});
       if ($('tts-engine').value !== 'xtts') studioRust.replace_assignments();
       $('tts-engine').value = 'xtts'; $('voice-select').value = ''; $('voice-path').value = '';
       studioRust.assign_voice(character, data.path);
-      if (protectedReference && !state.voiceBlend.protected_voices.includes(data.path)) {
-        state.voiceBlend.protected_voices.push(data.path);
+      if (protectedReference && !studioRust.voice_blend().protected_voices.includes(data.path)) {
+        studioRust.voice_blend().protected_voices.push(data.path);
       }
       preserveManualChoice();
       references[character] = {actor:$('reference-actor').value.trim(),path:data.path,duration:data.duration};
       renderVoiceOptions();
-      $('reference-state').textContent = `${speakerName(character)}: образец ${data.duration} с назначен. ${state.engines.xtts ? 'Сравните пробную запись с оригиналом.' : 'Для синтеза ещё нужен установленный XTTS; готовность не подтверждена.'}`;
-      if (protectedReference && state.voiceBlend.strength < 1 && !state.voiceBlend.base_voice) $('reference-state').textContent += ' Укажите WAV с другим голосом в «Настройки JSON» (base_voice).';
+      $('reference-state').textContent = `${speakerName(character)}: образец ${data.duration} с назначен. ${studioRust.engines().xtts ? 'Сравните пробную запись с оригиналом.' : 'Для синтеза ещё нужен установленный XTTS; готовность не подтверждена.'}`;
+      if (protectedReference && studioRust.voice_blend().strength < 1 && !studioRust.voice_blend().base_voice) $('reference-state').textContent += ' Укажите WAV с другим голосом в «Настройки JSON» (base_voice).';
       $('recommended-voice').textContent = 'XTTS v2 · образцы актёров'; $('recommended-voice-note').textContent = 'Назначен образец персонажу; остальные голоса задаются отдельно';
     } catch (error) { $('reference-state').textContent = friendlyError(error); }
-    finally { state.busy = false; updateControls(); }
+    finally { studioRust.set_busy(false); updateControls(); }
   });
   $('models-setup').addEventListener('click', () => { $('model-picker').close('setup'); window.agvSetup?.offer(null, true); });
   $('choose-models').addEventListener('click', () => {
@@ -1050,11 +1050,11 @@
   $('research-model').addEventListener('change', researchDescription);
   $('research-search').addEventListener('change', () => { $('provided-source').open = $('research-search').value === 'none'; });
   for (const id of ['tts-engine','voice-select','voice-path']) $(id).addEventListener('change',()=>{
-    if (!state.game) return;
-    $('recommended-voice').textContent=state.voices.find(voice=>voice.path===selectedVoice())?.name || selectedVoice() || $('tts-engine').selectedOptions[0].textContent;
+    if (!studioRust.game_path()) return;
+    $('recommended-voice').textContent=studioRust.voices().find(voice=>voice.path===selectedVoice())?.name || selectedVoice() || $('tts-engine').selectedOptions[0].textContent;
     $('recommended-voice-note').textContent='Ваш выбор · фактический запуск проверяется пробной записью';
   });
-  $('voice-language').addEventListener('change', () => { if (state.game) refresh(false); });
+  $('voice-language').addEventListener('change', () => { if (studioRust.game_path()) refresh(false); });
   document.addEventListener('agv:controls', syncControls);
   function updateDubbingModels(provider) {
     const models = provider === 'ollama'
@@ -1084,7 +1084,7 @@
       } catch { /* The model ID can still be entered manually. */ }
     },
     refreshDubbingVoices() {
-      if (state.game) refresh($('auto-mode').checked && $('tts-engine').value === 'piper' && !selectedVoice());
+      if (studioRust.game_path()) refresh($('auto-mode').checked && $('tts-engine').value === 'piper' && !selectedVoice());
     },
     translationToken(provider, endpoint) {
       if (provider === 'openrouter') return routerSessionKey;
@@ -1092,7 +1092,7 @@
     },
     welcomeOnStartup() {
       const preview = new URLSearchParams(location.search).get('welcome') === '1';
-      if (preview || (!welcomeSeen && !state.game)) openWelcome();
+      if (preview || (!welcomeSeen && !studioRust.game_path())) openWelcome();
     },
     async onGameLoaded({name, restored}) {
       plan = null; report = null; references = Object.create(null); renderReport();
