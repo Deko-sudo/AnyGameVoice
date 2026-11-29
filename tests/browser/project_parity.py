@@ -244,6 +244,7 @@ def exercise(browser, base):
         page.locator("#dub-model").fill("fixture-model")
         page.locator("#dub-trial").click()
         expect(page.locator("#jobs-panel audio")).to_have_count(3)
+        images["trial"] = component_screens(page, "#jobs-panel")
         page.locator('[data-tab="dialogue"]').click()
         page.locator('[data-view="ready"]').click()
         expect(rows).to_have_count(3)
@@ -262,6 +263,7 @@ def exercise(browser, base):
         page.reload()
         expect(page.locator("#jobs-content")).to_contain_text("Перевод готов")
         expect(page.locator("#dub-model")).to_have_value("fixture-model")
+        images["translation"] = component_screens(page, "#jobs-panel")
         page.get_by_role("button", name="Посмотреть перевод").click()
         expect(rows.first.locator(".translated-line")).to_have_attribute("lang", "ru")
         expect(rows.first.locator("button")).to_have_count(0)
@@ -299,7 +301,7 @@ def main():
             assert results[0][:2] == results[1][:2], "Rendered rows or requests differ from rollback"
             different = [key for key, image in results[0][2].items() if results[1][2][key] != image]
             assert not different, f"Table screenshots differ for {different}"
-            print("Matching requests, rows and 36 table/folder/setup screenshots", flush=True)
+            print("Matching requests, rows and 60 studio screenshots", flush=True)
         finally:
             browser.close()
 

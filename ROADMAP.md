@@ -8,7 +8,8 @@ Version 0.1.1 will ship the full studio interface migration to Rust. Python cont
 - [x] Port game and folder selection, project loading, playback and automatic job recovery.
 - [x] Port component setup, cancellation and progress recovery.
 - [x] Port project file import, export and JSON editing.
-- [ ] Finish manual task rendering and the model picker.
+- [x] Port manual task rendering, mod actions and the shared studio API client.
+- [ ] Finish the model picker.
 - [ ] Port appearance, custom palettes, screen layout and the remaining styles. Remove the transitional JavaScript loader and bridges.
 - [ ] Verify existing project files, the 120 built-in palettes, custom themes and the dubbing workflow in the browser and Tauri. Compare with the stable version before merging into `main` and tagging `v0.1.1`.
 

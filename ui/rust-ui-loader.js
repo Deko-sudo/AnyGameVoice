@@ -13,6 +13,13 @@ try {
   await rust.default();
   Object.assign(window, {
     studioRust: rust,
+    openDemo: rust.open_demo, resetProject: rust.reset_project,
+    generate: rust.generate, renderJob: rust.render_job, pollJob: rust.poll_job, agvClearJob: rust.clear_job,
+    $: rust.lookup, el: rust.el, icon: rust.icon, notice: rust.notice, friendlyError: rust.friendly_error,
+    api: rust.api, responseError: rust.response_error, selectedVoice: rust.selected_voice,
+    synthesisParams: rust.synthesis_params, settings: rust.settings, updateControls: rust.update_controls,
+    renderVoiceOptions: rust.render_voice_options, preserveManualChoice: rust.preserve_manual_choice,
+    renderCharacters: rust.render_studio_characters, refreshVoices: rust.refresh_voices,
     downloadJson: rust.download_json,
     agvSetup: {offer: rust.setup_offer, restore: rust.setup_restore},
     agvAuto: {start: rust.auto_start, remember: rust.remember_job, restore: rust.auto_restore,
@@ -33,7 +40,9 @@ try {
     syncDubbing: rust.sync_dubbing,
     dubbingRequest: rust.dubbing_request,
   });
-  for (const src of ['/assets/studio.js?v=0.1.1-20', '/assets/model-studio.js?v=0.1.1-32']) await loadScript(src);
+  rust.mount_studio();
+  await loadScript('/assets/model-studio.js?v=0.1.1-32');
+  rust.mount_jobs();
   rust.mount_project_io();
   rust.mount_setup();
   rust.mount_automatic();
@@ -43,7 +52,7 @@ try {
   rust.mount_dialogue();
   rust.mount_navigation();
   rust.mount_dubbing();
-  await window.agvInitializeStudio();
+  await rust.initialize_studio();
 } catch (error) {
   console.error('Не удалось запустить интерфейс Rust.', error);
   const notice = document.getElementById('notice');

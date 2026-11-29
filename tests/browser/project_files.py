@@ -23,6 +23,8 @@ def exercise(browser, base):
             body = route.request.post_data_json
             if body is not None:
                 payloads.append(body)
+            if path == "project/voice-blend" and isinstance(body, dict) and body.get("strength", 0) > 1:
+                return route.fulfill(status=422, json={"detail": [{"loc": ["body", "strength"], "msg": "must be <= 1"}]})
             data = fixture.reply(path, body)
             route.fulfill(json=data or {"detail": "offline fixture"}, status=200 if data is not None else 503)
 
@@ -42,6 +44,7 @@ def exercise(browser, base):
             ("{", "Проверьте синтаксис JSON"),
             (json.dumps(dict(valid, schema="other")), "Выберите JSON-файл"),
             (json.dumps(dict(valid, character_voices=[])), "Некорректные назначения"),
+            (json.dumps(dict(valid, voice_blend={"strength": 1.5})), "Сила переноса тембра"),
             (json.dumps(dict(valid, character_voices={"mira": 1})), "Некорректные назначения"),
             (json.dumps(dict(valid, base_url="https://example.invalid/?key=secret")), "Укажите HTTP(S)-адрес"),
             (" " * 1_000_001, "Файл проекта слишком большой"),
