@@ -18,7 +18,7 @@ impl Drop for Listener {
     }
 }
 
-/// Navigation is implemented here; the compatibility bridge updates the remaining JS project state.
+/// The active button and panel are the public navigation state.
 #[wasm_bindgen]
 pub fn set_navigation_tab(tab: &str) -> Result<(), JsValue> {
     let window =
@@ -38,10 +38,6 @@ pub fn set_navigation_tab(tab: &str) -> Result<(), JsValue> {
             .ok_or_else(|| JsValue::from_str(&format!("Missing {name} tab")))?;
         views.push((name, panel, button));
     }
-    let bridge = js_sys::Reflect::get(&window, &"agvStudioNavigation".into())?;
-    let update =
-        js_sys::Reflect::get(&bridge, &"setTabState".into())?.dyn_into::<js_sys::Function>()?;
-    update.call1(&bridge, &tab.into())?;
     for (name, panel, button) in views {
         let selected = name == tab;
         panel.set_hidden(!selected);

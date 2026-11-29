@@ -1,11 +1,10 @@
 'use strict';
 
 const $ = id => document.getElementById(id);
-const PAGE_SIZE = 6;
 const defaultVoiceBlend = () => ({strength: 0.95, base_voice: '', protected_voices: []});
 let preferredDubbingTarget = null;
-const state = {voiceBlend: defaultVoiceBlend(), lines: [], characters: [], voices: [], engines: {}, game: '', engine: '', assignments: Object.create(null),
-  page: 0, view: 'all', tab: 'dialogue', job: null, busy: false, demo: false, audioUrl: null, setupBusy: false, loading: false, resultIndex: new Map()};
+const state = {voiceBlend: defaultVoiceBlend(), voices: [], engines: {}, game: '', engine: '',
+  job: null, busy: false, audioUrl: null, setupBusy: false, loading: false};
 const statusNames = {running: 'Идёт генерация', queued: 'В очереди', cancelling: 'Останавливаем запись',
   done: 'Озвучка создана', partial: 'Часть реплик требует внимания', failed: 'Генерация не завершена', cancelled: 'Генерация остановлена'};
 const activeStatuses = new Set(['running', 'queued', 'cancelling']);
@@ -63,31 +62,24 @@ async function api(path, body) {
 }
 function running() { return state.job && activeStatuses.has(state.job.status); }
 function selectedVoice() { return $('voice-select').value || $('voice-path').value.trim(); }
-function speakerName(name) { return name === 'narrator' ? 'Рассказчик' : state.demo ? ({mira: 'Мира', lev: 'Лев'}[name] || name) : name; }
-function speakerIndex(name) { return Math.max(0, state.characters.findIndex(c => c.name === name)) % 3; }
-function speakerBadge(name) {
-  const node = el('span', 'speaker-name');
-  node.append(el('span', `speaker-initial tone-${speakerIndex(name)}`, speakerName(name).slice(0, 1).toUpperCase()), el('span', '', speakerName(name)));
-  return node;
-}
 function synthesisParams(voice = selectedVoice()) {
   return {engine: $('tts-engine').value, voice, emotion: $('voice-emotion').value, language: $('voice-language').value};
 }
 function settings() {
   return {schema: 'anygamevoice-project', version: 1, automatic: !!$('auto-mode')?.checked, renpy_sdk: $('renpy-sdk').value.trim(), path: state.game || $('game-path').value.trim(), out: $('output-path').value.trim(),
-    ...synthesisParams(), ...dubbingSettings(), voice_blend: state.voiceBlend, workers: Number($('worker-count').value), character_voices: {...state.assignments}, demo: state.demo, studio_context: window.agvModels?.snapshot() || {}};
+    ...synthesisParams(), ...dubbingSettings(), voice_blend: state.voiceBlend, workers: Number($('worker-count').value), character_voices: studioRust.assignments(), demo: studioRust.is_demo(), studio_context: window.agvModels?.snapshot() || {}};
 }
 function updateControls() {
   const occupied = state.busy || state.setupBusy || state.loading || running();
   const engine = $('tts-engine').value;
   const needsVoice = engine === 'piper' || engine === 'xtts';
-  const hasVoice = !!selectedVoice() || (state.characters.length > 0 && state.characters.every(c => !!state.assignments[c.name]));
+  const hasVoice = !!selectedVoice() || (studioRust.roster().length > 0 && studioRust.roster().every(c => !!studioRust.assigned_voice(c.name)));
   $('generate-button-text').textContent = $('auto-mode')?.checked ? 'Создать автоматически' : 'Создать озвучку';
-  $('generate-button').disabled = occupied || !state.lines.length || !state.engines[engine] || (needsVoice && !hasVoice) || !$('output-path').value.trim();
+  $('generate-button').disabled = occupied || !studioRust.line_count() || !state.engines[engine] || (needsVoice && !hasVoice) || !$('output-path').value.trim();
   $('auto-selected').hidden = $('auto-mode').checked || !['renpy', 'source_lostcoast'].includes(state.engine);
-  if ($('auto-mode').checked && state.lines.length && !occupied) $('generate-button').disabled = false;
+  if ($('auto-mode').checked && studioRust.line_count() && !occupied) $('generate-button').disabled = false;
   $('dub-connect').disabled = occupied;
-  $('dub-text').disabled = occupied || !state.lines.length || !$('dub-direction').value || !$('output-path').value.trim();
+  $('dub-text').disabled = occupied || !studioRust.line_count() || !$('dub-direction').value || !$('output-path').value.trim();
   $('dub-trial').disabled = $('generate-button').disabled;
   for (const field of ['dub-direction','dub-provider','dub-model','dub-endpoint','dub-format','dub-key']) $(field).disabled = occupied;
   syncDubbing();
@@ -106,46 +98,7 @@ function updateControls() {
   $('save-project').disabled = !state.game || state.loading;
   document.dispatchEvent(new Event('agv:controls'));
   $('cancel-button').hidden = !running(); $('cancel-button').disabled = state.job?.status === 'cancelling';
-  $('generate-label').textContent = running() ? 'Запись выполняется на компьютере' : state.lines.length ? `${state.lines.length} реплик · WAV + манифест` : state.game ? 'Нужны извлечённые реплики' : 'Откройте игру для начала';
-}
-function resultFor(line) {
-  return state.resultIndex.get(JSON.stringify([line.source_file, line.line_no, line.speaker, line.text]));
-}
-function completedLines() { return state.lines.filter(line => resultFor(line)?.status === 'done'); }
-function renderLines() {
-  const query = $('line-search').value.trim().toLocaleLowerCase();
-  const speaker = $('speaker-filter').value;
-  const filtered = state.lines.filter(line => (!speaker || line.speaker === speaker) && (!query || `${line.text} ${line.speaker} ${line.source_file}`.toLocaleLowerCase().includes(query)) && (state.view !== 'ready' || resultFor(line)?.status === 'done'));
-  state.page = Math.min(state.page, Math.max(0, Math.ceil(filtered.length / PAGE_SIZE) - 1));
-  const from = state.page * PAGE_SIZE;
-  const body = $('dialogue-body'); body.replaceChildren();
-  filtered.slice(from, from + PAGE_SIZE).forEach(line => {
-    const result = resultFor(line);
-    const row = el('tr'); row.append(el('td', 'line-number', String(state.lines.indexOf(line) + 1).padStart(2, '0')));
-    const who = el('td', 'speaker-cell'); who.append(speakerBadge(line.speaker)); row.append(who);
-    const text = el('td', 'line-text', line.text);
-    if (result?.metadata?.translated_to) {
-      const translated = el('div', 'translated-line', result.text);
-      translated.lang = result.metadata.translated_to; translated.dir = 'auto'; text.append(translated);
-    }
-    text.append(el('span', 'line-source', `${line.source_file}:${line.line_no || '—'}`)); row.append(text);
-    const status = result?.status || 'pending';
-    const statusLabel = ({translated: 'Переведено', done: 'Готово', failed: 'Ошибка', cancelled: 'Остановлена', pending: 'К генерации', running: 'Запись'})[status] || 'К генерации';
-    const badge = el('span', `line-state ${status}`); badge.append(el('i'), document.createTextNode(statusLabel));
-    if (result?.error) badge.title = result.error;
-    const statusCell = el('td'); statusCell.append(badge); row.append(statusCell);
-    const playCell = el('td');
-    if (result?.status === 'translated') { row.append(playCell); body.append(row); return; }
-    const play = el('button', 'play-button'); play.type = 'button';
-    play.dataset.hasAudio = result?.status === 'done' ? '1' : '';
-    play.setAttribute('aria-label', `Прослушать реплику ${state.lines.indexOf(line) + 1}`); play.title = result?.status === 'done' ? 'Прослушать готовое аудио' : 'Создать пробную запись'; play.append(icon('play'));
-    play.addEventListener('click', () => preview(line)); playCell.append(play); row.append(playCell); body.append(row);
-  });
-  $('no-matches').hidden = !!filtered.length;
-  $('page-label').textContent = filtered.length ? `${from + 1}–${Math.min(from + PAGE_SIZE, filtered.length)} из ${filtered.length} реплик` : '0 реплик';
-  $('previous-page').disabled = !state.page; $('next-page').disabled = from + PAGE_SIZE >= filtered.length;
-  $('ready-count').textContent = completedLines().length;
-  updateControls();
+  $('generate-label').textContent = running() ? 'Запись выполняется на компьютере' : studioRust.line_count() ? `${studioRust.line_count()} реплик · WAV + манифест` : state.game ? 'Нужны извлечённые реплики' : 'Откройте игру для начала';
 }
 function renderVoiceOptions() {
   const selected = selectedVoice(); const engine = $('tts-engine').value;
@@ -166,27 +119,7 @@ function preserveManualChoice() {
   }
 }
 function renderCharacters() {
-  const list = $('characters-list'); list.replaceChildren();
-  if (!state.characters.length) { list.append(el('p', 'muted', 'Сначала откройте игру с диалогами.')); return; }
-  state.characters.forEach(character => {
-    const row = el('div', 'character-row');
-    const identity = el('div', 'character-identity'); const name = el('div');
-    name.append(el('strong', '', speakerName(character.name)), el('small', '', `${character.count} реплик`));
-    identity.append(el('span', `speaker-initial tone-${speakerIndex(character.name)}`, speakerName(character.name).slice(0, 1).toUpperCase()), name);
-    const model = el('div', 'character-model'); const select = el('select'); select.setAttribute('aria-label', `Голос: ${speakerName(character.name)}`);
-    select.add(new Option('Основной голос', ''));
-    state.voices.filter(v => v.engine === $('tts-engine').value).forEach(v => select.add(new Option(v.name, v.path)));
-    select.add(new Option('Другой путь…', '__custom'));
-    const selected = state.assignments[character.name] || '';
-    select.value = !selected ? '' : state.voices.some(v => v.path === selected) ? selected : '__custom';
-    const input = el('input'); input.type = 'text'; input.value = selected; input.placeholder = '/путь/к/модели'; input.setAttribute('aria-label', `Путь голоса: ${speakerName(character.name)}`); input.hidden = select.value !== '__custom';
-    select.addEventListener('change', () => { input.hidden = select.value !== '__custom'; state.assignments[character.name] = select.value === '__custom' ? input.value.trim() : select.value; preserveManualChoice(); updateControls(); });
-    input.addEventListener('change', () => { state.assignments[character.name] = input.value.trim(); preserveManualChoice(); updateControls(); });
-    model.append(select, input);
-    const play = el('button', 'play-button'); play.setAttribute('aria-label', `Прослушать голос: ${speakerName(character.name)}`); play.append(icon('play'));
-    play.addEventListener('click', () => preview(state.lines.find(line => line.speaker === character.name), true));
-    row.append(identity, model, play); list.append(row);
-  });
+  studioRust.render_characters(state.voices);
 }
 async function refreshVoices() {
   const data = await api('/api/studio/voices'); state.voices = data.voices; state.engines = data.engines;
@@ -212,12 +145,12 @@ async function loadGame(demo = false, restored = null) {
       $('dub-direction').value = preferredDubbingTarget ?? (data.language === 'en' ? 'ru' : '');
       $('voice-language').value = $('dub-direction').value || data.language;
     }
-    state.lines = data.lines; state.characters = data.characters; state.engine = data.engine; state.game = data.path;
+    studioRust.replace_lines(data.lines); studioRust.set_roster(data.characters, demo); state.engine = data.engine; state.game = data.path;
     if (restored?.schema) {
       state.voiceBlend = restored.voice_blend || defaultVoiceBlend();
       setDubbing(restored);
     }
-    state.assignments = Object.assign(Object.create(null), restored?.character_voices || {}); state.demo = demo; state.page = 0; state.job = null; state.resultIndex.clear();
+    studioRust.replace_assignments(restored?.character_voices); state.job = null;
     clearTimeout(pollTimer); $('job-indicator').hidden = true; $('mini-progress').hidden = true;
     const name = demo ? 'Ночной сигнал' : data.engine === 'source_lostcoast' ? 'Half-Life 2: Lost Coast' : data.path.split(/[\\/]/).filter(Boolean).at(-1);
     $('project-title').textContent = name; $('crumb').textContent = name;
@@ -232,8 +165,8 @@ async function loadGame(demo = false, restored = null) {
     $('speaker-filter').replaceChildren(new Option('Все персонажи', ''));
     data.characters.forEach(c => $('speaker-filter').add(new Option(speakerName(c.name), c.name)));
     $('line-search').value = ''; $('empty-state').hidden = true;
-    for (const id of ['table-wrap', 'table-toolbar', 'table-footer']) $(id).hidden = !state.lines.length;
-    $('preview-text').value = state.lines.find(line => line.speaker !== 'narrator')?.text || state.lines[0]?.text || 'У каждой истории есть голос.';
+    for (const id of ['table-wrap', 'table-toolbar', 'table-footer']) $(id).hidden = !studioRust.line_count();
+    $('preview-text').value = studioRust.preview_text() || 'У каждой истории есть голос.';
     setView('all'); renderCharacters(); renderJob(); setTab('dialogue');
     await window.agvModels?.onGameLoaded({name, demo, restored});
     opened = data;
@@ -255,11 +188,11 @@ async function playAudio(url, label, revoke = false) {
 }
 async function preview(line = null, forceSynthesis = false) {
   if (state.busy || state.loading || running()) return;
-  const output = line && resultFor(line);
+  const output = line && studioRust.result_for(line);
   if (output?.status === 'done' && !forceSynthesis) { await playAudio(`/api/studio/mod/${state.job.id}/audio/${output.id}`, speakerName(line.speaker)); return; }
   const text = line ? line.text : $('preview-text').value.trim();
   if (!text) { notice('Добавьте текст пробной записи.', 'error'); return; }
-  const voice = line ? state.assignments[line.speaker] || selectedVoice() : selectedVoice();
+  const voice = line ? studioRust.assigned_voice(line.speaker) || selectedVoice() : selectedVoice();
   state.busy = true; updateControls(); notice('Создаём пробную запись. Первый запуск модели может занять больше времени.');
   try {
     const response = await fetch('/api/studio/preview', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({...synthesisParams(voice), voice_blend: state.voiceBlend, text})});
@@ -374,7 +307,7 @@ async function pollJob(id) {
   try {
     const job = await api(`/api/studio/mod/${id}`);
     if (state.job?.id !== id) return;
-    state.job = job; state.resultIndex = new Map((job.result?.lines || []).map(item => [JSON.stringify([item.source_file, item.line_no, item.speaker, item.metadata?.original_text ?? item.text]), item])); renderJob(); renderLines();
+    state.job = job; studioRust.replace_results(job.result?.lines || []); renderJob(); renderLines();
     if (activeStatuses.has(job.status)) pollTimer = setTimeout(() => pollJob(id), 1000);
     else if (job.text_only && job.status === 'done') notice('Перевод сохранён. Откройте «Диалоги», чтобы прочитать реплики.', 'success');
     else notice(job.status === 'done' ? job.result?.installation?.verification?.status === 'ok' ? 'Озвучка установлена и проверена. Можно запускать игру.' : 'Аудиофайлы созданы. Готовые реплики можно прослушать в таблице.' : job.error ? friendlyError(new Error(job.error)) : statusNames[job.status], job.status === 'done' ? 'success' : job.status === 'failed' || job.status === 'partial' ? 'error' : '');
@@ -394,17 +327,13 @@ async function generate(trial = false, textOnly = false) {
   } catch (error) { notice(friendlyError(error), 'error'); }
   finally { state.busy = false; updateControls(); }
 }
-function setView(view) {
-  state.view = view; state.page = 0;
-  document.querySelectorAll('[data-view]').forEach(button => button.classList.toggle('selected', button.dataset.view === view)); renderLines();
-}
 function resetProject() {
   if (running() || state.busy || state.setupBusy || state.loading) return;
   window.agvModels?.reset(); window.agvAuto?.reset();
   state.voiceBlend = defaultVoiceBlend();
   preferredDubbingTarget = null;
   setDubbing({translate_to:'ru', ...window.agvModels?.translationDefaults()});
-  projectVersion++; clearTimeout(pollTimer); state.lines = []; state.characters = []; state.assignments = Object.create(null); state.game = ''; state.engine = ''; state.demo = false; state.job = null; state.resultIndex.clear();
+  projectVersion++; clearTimeout(pollTimer); studioRust.replace_lines([]); studioRust.set_roster([], false); studioRust.replace_assignments(); state.game = ''; state.engine = ''; state.job = null;
   $('project-title').textContent = 'Начните новую историю.'; $('heading-kicker').textContent = 'ВАША ИГРА. ВАШИ ГОЛОСА.';
   $('project-description').textContent = 'Превратите игровые диалоги в озвучку — на своём компьютере.'; $('crumb').textContent = 'Новый проект';
   $('engine-badge').replaceChildren(icon('wave'), el('span', '', 'Аудиостудия'));
@@ -494,10 +423,7 @@ $('folder-select').addEventListener('click', () => {
 });
 $('folder-picker').addEventListener('close', () => { folderRequest++; folderSelection = null; });
 for (const id of ['demo-button', 'demo-empty', 'demo-side']) $(id).addEventListener('click', openDemo);
-document.querySelectorAll('[data-view]').forEach(button => button.addEventListener('click', () => setView(button.dataset.view)));
-for (const id of ['line-search', 'speaker-filter']) $(id).addEventListener('input', () => { state.page = 0; renderLines(); });
-$('previous-page').addEventListener('click', () => { state.page--; renderLines(); }); $('next-page').addEventListener('click', () => { state.page++; renderLines(); });
-$('tts-engine').addEventListener('change', () => { state.assignments = Object.create(null); $('voice-select').value = ''; $('voice-path').value = ''; renderVoiceOptions(); });
+$('tts-engine').addEventListener('change', () => { studioRust.replace_assignments(); $('voice-select').value = ''; $('voice-path').value = ''; renderVoiceOptions(); });
 $('voice-select').addEventListener('change', () => {
   $('voice-path').hidden = !!$('voice-select').value; if ($('voice-select').value) $('voice-path').value = $('voice-select').value;
   const language = state.voices.find(voice => voice.path === selectedVoice())?.language?.split(/[_-]/)[0];
@@ -585,9 +511,8 @@ async function initialize() {
   updateControls();
 }
 // Temporary bridge while project state and generation are migrated to Rust.
-window.agvStudioNavigation = {setTabState: tab => { state.tab = tab; }};
 window.agvDubbingStudio = {
-  voiceSnapshot: () => ({path: selectedVoice(), voices: state.voices, piper: !!state.engines.piper, lineCount: state.lines.length}),
+  voiceSnapshot: () => ({path: selectedVoice(), voices: state.voices, piper: !!state.engines.piper, lineCount: studioRust.line_count()}),
   targetChanged(target) {
     preferredDubbingTarget = target;
     if (target) {

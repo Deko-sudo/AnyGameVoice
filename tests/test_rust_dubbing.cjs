@@ -35,7 +35,7 @@ async function main() {
     assert.deepEqual(await page.evaluate(() => dubbingSettings()), {source_lang: 'en', translate_to: 'fr', provider: 'custom', translation_model: 'model-a', api_format: 'gemini', base_url: 'https://example.invalid/v1'});
     assert.equal(await page.locator('#dub-custom').isVisible(), true);
     await page.locator('#dub-key').fill(' session-secret ');
-    await page.evaluate(() => { state.lines = [{}, {}, {}, {}]; });
+    await page.evaluate(() => { studioRust.replace_lines(Array.from({length: 4}, (_, i) => ({source_file: 'script.rpy', speaker: 'e', text: 'Test', line_no: i + 1}))); });
     let message;
     page.once('dialog', async dialog => { message = dialog.message(); await dialog.accept(); });
     const request = await page.evaluate(() => dubbingRequest(true));

@@ -34,7 +34,7 @@
     notice(data.issue, 'error');
   }
   async function start(useSelection = false, trial = false) {
-    if (startPending || state.setupBusy || state.loading || state.busy || running() || !state.lines.length) return;
+    if (startPending || state.setupBusy || state.loading || state.busy || running() || !studioRust.line_count()) return;
     retryTrial = trial;
     startPending = true; state.busy = true; updateControls();
     $('auto-retry').hidden = true;
@@ -51,9 +51,9 @@
       $('voice-language').value = params.language; $('voice-emotion').value = params.emotion;
       $('worker-count').value = params.workers; $('output-path').value = params.out;
       if (params.renpy_sdk) $('renpy-sdk').value = params.renpy_sdk;
-      state.assignments = Object.assign(Object.create(null), params.character_voices); renderVoiceOptions();
+      studioRust.replace_assignments(params.character_voices); renderVoiceOptions();
       remember(data.job_id);
-      state.job = {id: data.job_id, status: 'running', install_engine: params.install_engine, stage: 'preparing', total: state.lines.length, succeeded: 0, failed: 0};
+      state.job = {id: data.job_id, status: 'running', install_engine: params.install_engine, stage: 'preparing', total: studioRust.line_count(), succeeded: 0, failed: 0};
       show('synthesis', 'Создаём озвучку автоматически', 'Голос и папка результата выбраны. Можно оставить студию открытой и дождаться окончания.');
       setTab('jobs'); renderJob(); await pollJob(data.job_id);
     } catch (error) {
@@ -74,7 +74,7 @@
       $('auto-retry').hidden = true;
       const active = activeStatuses.has(data.status);
       show(active ? 'dialogue' : 'result', active ? 'Переводим реплики' : data.status === 'done' ? 'Перевод готов' : 'Перевод остановлен',
-        data.error || `Переведено: ${data.succeeded || 0} из ${data.total || state.lines.length}.`);
+        data.error || `Переведено: ${data.succeeded || 0} из ${data.total || studioRust.line_count()}.`);
       return;
     }
     if ('trial' in data) retryTrial = data.trial;
@@ -87,7 +87,7 @@
       if (data.stage === 'preparing' && data.status !== 'cancelling') show('voice', 'Проверяем совместимость игры', 'До записи проверяем сценарии, идентификаторы реплик и возможность безопасной установки.');
       else if (data.stage === 'installing' && data.status !== 'cancelling') show('install', `Устанавливаем озвучку ${name}`, 'Сопоставляем реплики и устанавливаем мод отдельной папкой.');
       else if (data.stage === 'verifying' && data.status !== 'cancelling') show('verify', 'Проверяем установленную озвучку', 'Проверяем контрольные суммы и соответствие реплик текущему сценарию.');
-      else show('synthesis', data.status === 'cancelling' ? 'Останавливаем запись…' : 'Создаём озвучку', `${data.succeeded || 0} из ${data.total || state.lines.length} реплик готовы. Ошибок: ${data.failed || 0}.`);
+      else show('synthesis', data.status === 'cancelling' ? 'Останавливаем запись…' : 'Создаём озвучку', `${data.succeeded || 0} из ${data.total || studioRust.line_count()} реплик готовы. Ошибок: ${data.failed || 0}.`);
       return;
     }
     const installation = data.result?.installation;
@@ -99,7 +99,7 @@
         installation?.status === 'installed' ? checked ? 'Можно запускать игру. Проверка файлов пройдена; звучание можно оценить в игре. Мод можно отключить в результате.' : 'Нажмите «Проверить озвучку», чтобы проверить установленные файлы.' : `Создано ${data.succeeded} реплик. Откройте папку результата или прослушайте их в студии. Для этой игры подключение аудио выполняется отдельно.`);
     } else {
       show(installation ? 'install' : 'synthesis', data.status === 'cancelled' ? 'Задача остановлена' : installation ? 'Аудио создано — установка требует внимания' : 'Нужен повторный запуск',
-        installation?.error || data.error ? friendlyError(new Error(installation?.error || data.error)) : `Готово ${data.succeeded || 0} из ${data.total || state.lines.length}. Нажмите «Продолжить автоматически»: проверенные файлы будут использованы повторно.`, data.status !== 'cancelled');
+        installation?.error || data.error ? friendlyError(new Error(installation?.error || data.error)) : `Готово ${data.succeeded || 0} из ${data.total || studioRust.line_count()}. Нажмите «Продолжить автоматически»: проверенные файлы будут использованы повторно.`, data.status !== 'cancelled');
       $('auto-retry').hidden = false;
     }
   }

@@ -12,6 +12,10 @@ try {
   const rust = await import('./rust-ui/anygamevoice_ui.js');
   await rust.default();
   Object.assign(window, {
+    studioRust: rust,
+    speakerName: rust.speaker_name,
+    setView: rust.set_view,
+    renderLines: rust.render_lines,
     setTab: rust.set_navigation_tab,
     loadDubbingLanguages: rust.load_dubbing_languages,
     setDubbing: rust.set_dubbing,
@@ -21,6 +25,8 @@ try {
     dubbingRequest: rust.dubbing_request,
   });
   for (const src of ['/assets/studio.js?v=0.1.1-20', '/assets/model-studio.js?v=0.1.1-32', '/assets/automatic.js?v=0.1.1-15', '/assets/setup-components.js?v=0.1.1-13']) await loadScript(src);
+  rust.mount_cast();
+  rust.mount_dialogue();
   rust.mount_navigation();
   rust.mount_dubbing();
   await window.agvInitializeStudio();

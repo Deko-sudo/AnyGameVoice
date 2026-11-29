@@ -67,13 +67,13 @@ async function main() {
         await page.route('**/assets/navigation-baseline-fixture.js', route => route.fulfill({contentType: 'text/javascript', path: path.join(__dirname, 'ui_rust_parity', 'navigation-baseline-fixture.js')}));
         await page.goto(url.origin, {waitUntil: 'load'});
         await page.waitForFunction(() => document.querySelectorAll('.material-select-trigger').length === 3);
-        await page.waitForFunction(() => typeof window.setTab === 'function' && window.agvStudioNavigation);
+        await page.waitForFunction(() => typeof window.setTab === 'function');
         await page.waitForFunction(() => document.querySelectorAll('#dub-direction option').length === 1);
         screenshots[mode] = [];
         for (const name of names) {
           await page.locator(`[data-tab="${name}"]`).click();
           const actual = await page.evaluate(() => ({
-            tab: state.tab,
+            tab: document.querySelector('[data-tab][aria-current="page"]').dataset.tab,
             panels: ['dialogue', 'voices', 'jobs', 'research'].map(name => !document.getElementById(`${name}-panel`).hidden),
             active: Array.from(document.querySelectorAll('[data-tab]')).map(button => ({active: button.classList.contains('active'), current: button.getAttribute('aria-current')}))
           }));
@@ -83,7 +83,7 @@ async function main() {
           screenshots[mode].push(await page.screenshot({animations: 'disabled'}));
         }
         await page.evaluate(() => setTab('dialogue'));
-        assert.equal(await page.evaluate(() => state.tab), 'dialogue');
+        assert.equal(await page.evaluate(() => document.querySelector('[data-tab][aria-current="page"]').dataset.tab), 'dialogue');
         assert.equal(await page.locator('#dialogue-panel').isVisible(), true);
         await page.locator('[data-tab="jobs"]').focus();
         await page.keyboard.press('Enter');
@@ -96,8 +96,8 @@ async function main() {
             const rust = await import('/assets/rust-ui/anygamevoice_ui.js');
             rust.mount_navigation(); rust.mount_navigation();
             window.__navCalls = 0;
-            const previous = window.agvStudioNavigation.setTabState;
-            window.agvStudioNavigation.setTabState = tab => { window.__navCalls++; previous(tab); };
+            const observer = new MutationObserver(records => { window.__navCalls += records.length; });
+            observer.observe(document.querySelector('[data-tab="voices"]'), {attributes: true, attributeFilter: ['aria-current']});
           });
           await page.locator('[data-tab="voices"]').click();
           assert.equal(await page.evaluate(() => window.__navCalls), 1, 'repeated mount must not duplicate handlers');

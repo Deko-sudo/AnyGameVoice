@@ -145,16 +145,8 @@ tbody tr:hover{background:var(--md-surface-container-high)}
 .speaker-cell{width:99px;white-space:nowrap}
 .speaker-name{display:inline-flex;align-items:center;gap:7px;font-size:10px;color:var(--md-on-surface-variant);font-weight:600}
 .speaker-initial{width:23px;height:23px;border-radius:6px;display:inline-grid;place-items:center;background:var(--md-primary-container);color:var(--accent);font-size:9px;font-weight:650;flex-shrink:0}
-.speaker-initial.tone-1{background:var(--md-secondary-container);color:var(--md-on-secondary-container)}
-.speaker-initial.tone-2{background:var(--md-tertiary-container);color:var(--md-on-tertiary-container)}
 .line-text{min-width:185px;line-height:1.7;color:var(--md-on-surface)}
 .line-source{display:block;font-size:8px;color:var(--faint);margin-top:5px;overflow-wrap:anywhere}
-.line-state{white-space:nowrap;font-size:8px;display:inline-flex;gap:5px;align-items:center;color:var(--muted)}
-.line-state i{width:4px;height:4px;border-radius:50%;background:var(--md-outline)}
-.line-state.done{color:var(--accent)}
-.line-state.done i{background:var(--accent)}
-.line-state.failed{color:var(--error)}
-.line-state.failed i{background:var(--error)}
 .play-button{border:1px solid var(--md-outline-variant);color:var(--accent);background:transparent;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;flex-shrink:0}
 .play-button svg{width:12px;height:12px;fill:currentColor;stroke-width:1}
 .play-button:hover{background:var(--md-primary-container);border-color:var(--md-outline)}

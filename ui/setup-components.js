@@ -110,7 +110,7 @@
             $('voice-emotion').value = project.emotion || 'neutral';
             $('worker-count').value = project.workers || 1;
             $('output-path').value = project.out;
-            state.assignments = Object.assign(Object.create(null), project.character_voices || {});
+            studioRust.replace_assignments(project.character_voices);
             state.voiceBlend = project.voice_blend || defaultVoiceBlend();
             renderVoiceOptions();
           }

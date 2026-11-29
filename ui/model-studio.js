@@ -57,7 +57,7 @@
     $('welcome-catalog').disabled = !plan || pending;
     const ready = activeCloudResearch() || (selected?.installed && selected.fit === 'recommended' && !selected.manual_only);
     $('run-research').disabled = occupied() || pending || !state.game || !ready;
-    $('apply-reference').disabled = occupied() || pending || !state.characters.length;
+    $('apply-reference').disabled = occupied() || pending || !studioRust.roster().length;
     document.querySelectorAll('.research-sample,.cast-finding button').forEach(button=>{button.disabled=occupied();});
     document.querySelectorAll('#model-picker input').forEach(input => { input.disabled = occupied() || pending || input.dataset.unavailable === '1'; });
   }
@@ -99,7 +99,7 @@
   function applyTTS(item, allowUninstalled = false) {
     if (item.fit !== 'recommended' || (!item.installed && !allowUninstalled)) return;
     const previousEngine = $('tts-engine').value;
-    if (previousEngine !== item.engine) state.assignments = Object.create(null);
+    if (previousEngine !== item.engine) studioRust.replace_assignments();
     $('tts-engine').value = item.engine; $('voice-select').value = ''; $('voice-path').value = item.voice;
     $('worker-count').value = '1'; renderVoiceOptions();
     $('recommended-voice').textContent = item.name;
@@ -960,7 +960,7 @@
       const use = el('button', 'text-link', 'Добавить образец этого актёра');
       use.addEventListener('click', () => {
         $('reference-actor').value = finding.actor;
-        const character = state.characters.find(item => item.name.toLowerCase() === finding.character.toLowerCase() || speakerName(item.name).toLowerCase() === finding.character.toLowerCase());
+        const character = studioRust.roster().find(item => item.name.toLowerCase() === finding.character.toLowerCase() || speakerName(item.name).toLowerCase() === finding.character.toLowerCase());
         if (character) $('reference-character').value = character.name;
         $('reference-path').focus();
       });
@@ -1006,15 +1006,15 @@
   $('reference-form').addEventListener('submit', async event => {
     event.preventDefault(); if ($('apply-reference').disabled) return;
     const character = $('reference-character').value;
-    if (!state.characters.some(item => item.name === character)) return;
+    if (!studioRust.roster().some(item => item.name === character)) return;
     const path = $('reference-path').value.trim();
     const protectedReference = $('reference-protected').checked;
     state.busy = true; updateControls();
     try {
       const data = await api('/api/studio/reference/validate', {path});
-      if ($('tts-engine').value !== 'xtts') state.assignments = Object.create(null);
+      if ($('tts-engine').value !== 'xtts') studioRust.replace_assignments();
       $('tts-engine').value = 'xtts'; $('voice-select').value = ''; $('voice-path').value = '';
-      state.assignments[character] = data.path;
+      studioRust.assign_voice(character, data.path);
       if (protectedReference && !state.voiceBlend.protected_voices.includes(data.path)) {
         state.voiceBlend.protected_voices.push(data.path);
       }
@@ -1099,19 +1099,19 @@
       for (const id of ['recommended-voice','recommended-research','model-class','model-upper','recommended-voice-note','recommended-research-note','model-estimate-note']) $(id).textContent='';
       $('research-model').replaceChildren(new Option('Подбираем модель…',''));
       const savedReferences=restored?.studio_context?.references;
-      if (savedReferences && typeof savedReferences==='object') for (const character of state.characters) {
+      if (savedReferences && typeof savedReferences==='object') for (const character of studioRust.roster()) {
         const entry=savedReferences[character.name];
-        if (entry && typeof entry.actor==='string' && typeof entry.path==='string' && state.assignments[character.name]===entry.path) references[character.name]={actor:entry.actor.slice(0,120),path:entry.path,duration:Number(entry.duration)||0};
+        if (entry && typeof entry.actor==='string' && typeof entry.path==='string' && studioRust.assigned_voice(character.name)===entry.path) references[character.name]={actor:entry.actor.slice(0,120),path:entry.path,duration:Number(entry.duration)||0};
       }
       for(const id of ['research-source-url','research-source-text']) $(id).value='';
       $('research-title-input').value = typeof restored?.studio_context?.title === 'string' ? restored.studio_context.title.slice(0,200) : name;
-      $('reference-character').replaceChildren(...state.characters.map(item => new Option(speakerName(item.name),item.name)));
-      $('reference-state').textContent = state.characters.length ? 'Образец хранится локально. Назначение выбирает XTTS.' : 'Сначала нужен адаптер извлечения диалогов этой игры.';
+      $('reference-character').replaceChildren(...studioRust.roster().map(item => new Option(speakerName(item.name),item.name)));
+      $('reference-state').textContent = studioRust.roster().length ? 'Образец хранится локально. Назначение выбирает XTTS.' : 'Сначала нужен адаптер извлечения диалогов этой игры.';
       $('reference-path').value = ''; $('reference-actor').value = ''; $('reference-protected').checked = false;
-      $('empty-state').hidden = !!state.lines.length;
-      $('empty-state').querySelector('h3').textContent = state.lines.length ? 'У каждой истории есть голос' : 'Для этой игры нужен адаптер диалогов';
-      $('empty-state').querySelector('p').textContent = state.lines.length ? 'Откройте папку игры. Мы найдём диалоги и соберём персонажей в одном месте.' : 'Модели подобраны. Исследование дубляжа доступно в разделе «Исследование»; озвучка начнётся после извлечения реплик.';
-      $('demo-empty').hidden = !state.lines.length;
+      $('empty-state').hidden = !!studioRust.line_count();
+      $('empty-state').querySelector('h3').textContent = studioRust.line_count() ? 'У каждой истории есть голос' : 'Для этой игры нужен адаптер диалогов';
+      $('empty-state').querySelector('p').textContent = studioRust.line_count() ? 'Откройте папку игры. Мы найдём диалоги и соберём персонажей в одном месте.' : 'Модели подобраны. Исследование дубляжа доступно в разделе «Исследование»; озвучка начнётся после извлечения реплик.';
+      $('demo-empty').hidden = !studioRust.line_count();
       await refresh(!restored?.schema && $('auto-mode').checked);
       const savedModel = restored?.studio_context?.model;
       if (typeof savedModel === 'string' && plan?.research.some(item=>item.id===savedModel && item.fit==='recommended' && !item.manual_only)) { $('research-model').value=savedModel; researchDescription(); }

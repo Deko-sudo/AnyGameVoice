@@ -1,5 +1,8 @@
 use wasm_bindgen::prelude::*;
 
+mod cast;
+mod dialogue;
+mod dom;
 mod dubbing;
 mod material_select;
 mod navigation;
