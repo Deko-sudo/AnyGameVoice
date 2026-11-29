@@ -1,5 +1,5 @@
 'use strict';
-/* Parity check for the three dubbing menus: Rust WASM, legacy JS and WASM fallback. */
+/* Parity check for the three dubbing menus: Rust WASM and the historical JS fixture. */
 
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -16,7 +16,7 @@ catch (error) {
 const BASE = process.env.AGV_UI_URL;
 const EXECUTABLE = process.env.AGV_CHROMIUM_EXECUTABLE || null;
 const QUICK = process.argv.includes('--quick');
-const MODES = QUICK ? ['rust'] : ['rust', 'legacy', 'fallback'];
+const MODES = QUICK ? ['rust'] : ['rust', 'legacy'];
 const SIZES = QUICK ? [[1280, 900]] : [[320, 812], [390, 812], [1280, 900], [1920, 900]];
 const THEMES = QUICK ? ['dark'] : ['dark', 'light'];
 const ARTIFACTS = fs.mkdtempSync(path.join(os.tmpdir(), 'agv-rust-parity-'));
@@ -62,13 +62,18 @@ async function openPage(browser, mode, [width, height], theme) {
   await page.route('**/*', async route => {
     const url = route.request().url();
     if (url.includes('/api/studio/')) return route.fulfill(fixture(url));
+    if (url.includes('/assets/material-select-legacy-fixture.js')) {
+      return route.fulfill({status: 200, contentType: 'text/javascript', path: path.join(__dirname, 'material-select-baseline.js')});
+    }
     if (url.includes('/assets/rust-ui-loader.js') && mode === 'legacy') {
       log.loaderPatches++;
-      return route.fulfill({status: 200, contentType: 'text/javascript', body: "import '/assets/material-select.js';"});
+      const response = await route.fetch();
+      const source = await response.text();
+      assert.ok(source.includes('await rust.default();'), 'точка установки фикстуры не найдена');
+      return route.fulfill({response, body: source.replace('await rust.default();', "await rust.default(); rust.unmount_material_selects(); await import('/assets/material-select-legacy-fixture.js');")});
     }
     if (url.includes('anygamevoice_ui_bg.wasm')) {
       log.wasmRequests++;
-      if (mode === 'fallback') return route.abort();
     }
     return route.continue();
   });
@@ -84,12 +89,7 @@ async function openPage(browser, mode, [width, height], theme) {
 
 function noUnexpectedErrors(log, mode) {
   assert.deepEqual(log.pageErrors, [], `непредвиденные ошибки JS: ${log.pageErrors.join(' | ')}`);
-  const expectedFallback = text =>
-    (text.includes('Rust UI unavailable; loading the standard controls.') &&
-      /wasm|net::ERR_FAILED|Failed to fetch|Failed to load resource/i.test(text)) ||
-    text.trim() === 'Failed to load resource: net::ERR_FAILED';
-  const unexpected = log.consoleErrors.filter(text => mode !== 'fallback' || !expectedFallback(text));
-  assert.deepEqual(unexpected, [], `непредвиденные ошибки console: ${unexpected.join(' | ')}`);
+  assert.deepEqual(log.consoleErrors, [], `непредвиденные ошибки console: ${log.consoleErrors.join(' | ')}`);
   assert.deepEqual(log.httpErrors, [], `ошибки HTTP: ${log.httpErrors.join(' | ')}`);
 }
 
@@ -128,7 +128,6 @@ async function functional(browser, mode) {
       assert.equal(shape.sync, 'function');
       if (mode === 'legacy') assert.equal(log.loaderPatches, 1, 'перехват rust-ui-loader.js не сработал');
       if (mode === 'rust') assert.ok(log.wasmRequests > 0, 'Rust-режим не запросил WASM');
-      if (mode === 'fallback') assert.ok(log.wasmRequests > 0 && log.loaderPatches === 0, 'fallback должен прервать WASM без подмены loader.js');
     });
 
     await check(`${tag}: выбор мышью, связанные настройки, один обработчик`, async () => {
@@ -306,7 +305,7 @@ async function screenshots(browser) {
 async function main() {
   if (!BASE) {
     console.error('Задайте AGV_UI_URL — адрес локальной тестовой студии (не порт 8000).');
-    console.error('Не выполнено: все проверки Rust/legacy/fallback, темы, размеры и скриншоты.');
+    console.error('Не выполнено: проверки Rust/legacy, темы, размеры и скриншоты.');
     process.exit(2);
   }
   let browser;
@@ -314,7 +313,7 @@ async function main() {
     browser = await chromium.launch({headless: true, ...(EXECUTABLE ? {executablePath: EXECUTABLE} : {})});
   } catch (error) {
     console.error(`Не удалось запустить Chromium: ${error.message}`);
-    console.error('Не выполнено: все проверки Rust/legacy/fallback, темы, размеры и скриншоты.');
+    console.error('Не выполнено: проверки Rust/legacy, темы, размеры и скриншоты.');
     process.exit(2);
   }
   console.log(`node=${process.version} playwright=${require('playwright/package.json').version} chromium=${browser.version()}`);

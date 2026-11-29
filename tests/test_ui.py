@@ -10,7 +10,7 @@ def test_index_exists():
     assert os.path.isfile(root)
     with open(root, encoding="utf-8") as fh:
         html = fh.read()
-    assert 'id="appearance-dialog"' in html and "/assets/studio.js" in html
+    assert 'id="appearance-dialog"' in html and "/assets/rust-ui-loader.js" in html
 
 
 def test_app_routes():

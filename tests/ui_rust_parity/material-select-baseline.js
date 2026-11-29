@@ -138,12 +138,11 @@
   }
 
   window.syncMaterialSelects = () => controls.forEach(sync);
-  function init() {
+  const init = () => {
     for (const id of ['dub-direction', 'dub-provider', 'dub-format']) {
-      const select = document.getElementById(id);
-      if (!select.hidden) enhance(select);
+      enhance(document.getElementById(id));
     }
-  }
+  };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
   window.addEventListener('resize', () => { if (openControl) position(openControl); });

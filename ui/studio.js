@@ -3,6 +3,7 @@
 const $ = id => document.getElementById(id);
 const PAGE_SIZE = 6;
 const defaultVoiceBlend = () => ({strength: 0.95, base_voice: '', protected_voices: []});
+let preferredDubbingTarget = null;
 const state = {voiceBlend: defaultVoiceBlend(), lines: [], characters: [], voices: [], engines: {}, game: '', engine: '', assignments: Object.create(null),
   page: 0, view: 'all', tab: 'dialogue', job: null, busy: false, demo: false, audioUrl: null, setupBusy: false, loading: false, resultIndex: new Map()};
 const statusNames = {running: 'Идёт генерация', queued: 'В очереди', cancelling: 'Останавливаем запись',
@@ -106,19 +107,6 @@ function updateControls() {
   document.dispatchEvent(new Event('agv:controls'));
   $('cancel-button').hidden = !running(); $('cancel-button').disabled = state.job?.status === 'cancelling';
   $('generate-label').textContent = running() ? 'Запись выполняется на компьютере' : state.lines.length ? `${state.lines.length} реплик · WAV + манифест` : state.game ? 'Нужны извлечённые реплики' : 'Откройте игру для начала';
-}
-function setTab(tab) {
-  state.tab = tab;
-  if (window.agvRustSetTab) {
-    try { window.agvRustSetTab(tab); return; }
-    catch (error) { console.error('Rust navigation unavailable; using standard navigation.', error); }
-  }
-  ['dialogue', 'voices', 'jobs', 'research'].forEach(name => {
-    $(`${name}-panel`).hidden = name !== tab;
-    const button = document.querySelector(`[data-tab="${name}"]`);
-    button.classList.toggle('active', name === tab);
-    if (name === tab) button.setAttribute('aria-current', 'page'); else button.removeAttribute('aria-current');
-  });
 }
 function resultFor(line) {
   return state.resultIndex.get(JSON.stringify([line.source_file, line.line_no, line.speaker, line.text]));
@@ -506,7 +494,6 @@ $('folder-select').addEventListener('click', () => {
 });
 $('folder-picker').addEventListener('close', () => { folderRequest++; folderSelection = null; });
 for (const id of ['demo-button', 'demo-empty', 'demo-side']) $(id).addEventListener('click', openDemo);
-document.querySelectorAll('[data-tab]').forEach(button => button.addEventListener('click', () => setTab(button.dataset.tab)));
 document.querySelectorAll('[data-view]').forEach(button => button.addEventListener('click', () => setView(button.dataset.view)));
 for (const id of ['line-search', 'speaker-filter']) $(id).addEventListener('input', () => { state.page = 0; renderLines(); });
 $('previous-page').addEventListener('click', () => { state.page--; renderLines(); }); $('next-page').addEventListener('click', () => { state.page++; renderLines(); });
@@ -597,4 +584,23 @@ async function initialize() {
   catch (error) { $('connection-dot').classList.add('offline'); $('connection-label').textContent = 'Нет связи со студией'; notice(friendlyError(error), 'error'); }
   updateControls();
 }
-initialize();
+// Temporary bridge while project state and generation are migrated to Rust.
+window.agvStudioNavigation = {setTabState: tab => { state.tab = tab; }};
+window.agvDubbingStudio = {
+  voiceSnapshot: () => ({path: selectedVoice(), voices: state.voices, piper: !!state.engines.piper, lineCount: state.lines.length}),
+  targetChanged(target) {
+    preferredDubbingTarget = target;
+    if (target) {
+      $('voice-language').value = target;
+      const voice = state.voices.find(item => item.path === selectedVoice());
+      if ($('auto-mode').checked && voice?.engine === 'piper' && voice.language?.split(/[-_]/)[0] !== target) {
+        $('voice-path').value = ''; $('voice-select').value = '';
+        renderVoiceOptions();
+      }
+    }
+  },
+  updateControls,
+  translate: () => generate(false, true),
+  trial: () => $('auto-mode').checked ? window.agvAuto.start(false, true) : generate(true),
+};
+window.agvInitializeStudio = initialize;

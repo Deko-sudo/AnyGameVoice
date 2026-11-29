@@ -43,7 +43,7 @@ async function main() {
   try {
     for (const width of [390, 1280]) {
       const screenshots = {};
-      for (const mode of ['rust', 'legacy', 'fallback']) {
+      for (const mode of ['rust', 'legacy']) {
         const context = await browser.newContext({viewport: {width, height: 900}, locale: 'ru-RU'});
         await context.addInitScript(() => localStorage.setItem('agv-welcome-seen-v3', '1'));
         const page = await context.newPage();
@@ -57,14 +57,18 @@ async function main() {
             endpoint.includes('/cloud/rankings/russian') ? {models: [], state: 'offline'} : {};
           return route.fulfill({json: data});
         });
-        await page.route('**/assets/rust-ui-loader.js', route => mode === 'legacy'
-          ? route.fulfill({contentType: 'text/javascript', body: "import '/assets/material-select.js';"})
-          : route.continue());
-        await page.route('**/anygamevoice_ui_bg.wasm', route => mode === 'fallback' ? route.abort() : route.continue());
+        await page.route('**/assets/rust-ui-loader.js', async route => {
+          if (mode !== 'legacy') return route.continue();
+          const response = await route.fetch();
+          const source = await response.text();
+          assert.ok(source.includes('rust.mount_navigation();'));
+          return route.fulfill({response, body: source.replace('rust.mount_navigation();', "await import('/assets/navigation-baseline-fixture.js');")});
+        });
+        await page.route('**/assets/navigation-baseline-fixture.js', route => route.fulfill({contentType: 'text/javascript', path: path.join(__dirname, 'ui_rust_parity', 'navigation-baseline-fixture.js')}));
         await page.goto(url.origin, {waitUntil: 'load'});
         await page.waitForFunction(() => document.querySelectorAll('.material-select-trigger').length === 3);
-        if (mode === 'rust') await page.waitForFunction(() => typeof window.agvRustSetTab === 'function');
-        else assert.equal(await page.evaluate(() => typeof window.agvRustSetTab), 'undefined');
+        await page.waitForFunction(() => typeof window.setTab === 'function' && window.agvStudioNavigation);
+        await page.waitForFunction(() => document.querySelectorAll('#dub-direction option').length === 1);
         screenshots[mode] = [];
         for (const name of names) {
           await page.locator(`[data-tab="${name}"]`).click();
@@ -88,23 +92,27 @@ async function main() {
         await page.keyboard.press('Space');
         assert.equal(await page.locator('#dialogue-panel').isVisible(), true);
         if (mode === 'rust') {
-          await page.evaluate(() => { window.agvRustSetTab = () => { throw new Error('simulated'); }; setTab('voices'); });
-          assert.equal(await page.locator('#voices-panel').isVisible(), true, 'runtime failure uses JS fallback');
-          assert.equal(await page.evaluate(() => state.tab), 'voices');
+          await page.evaluate(async () => {
+            const rust = await import('/assets/rust-ui/anygamevoice_ui.js');
+            rust.mount_navigation(); rust.mount_navigation();
+            window.__navCalls = 0;
+            const previous = window.agvStudioNavigation.setTabState;
+            window.agvStudioNavigation.setTabState = tab => { window.__navCalls++; previous(tab); };
+          });
+          await page.locator('[data-tab="voices"]').click();
+          assert.equal(await page.evaluate(() => window.__navCalls), 1, 'repeated mount must not duplicate handlers');
         }
         assert.deepEqual(errors, [], `${mode} page errors`);
         await context.close();
       }
       for (let i = 0; i < names.length; i++) {
         const legacyMatches = await visuallyEqual(browser, screenshots.rust[i], screenshots.legacy[i]);
-        const fallbackMatches = await visuallyEqual(browser, screenshots.rust[i], screenshots.fallback[i]);
-        if (!legacyMatches || !fallbackMatches) {
-          for (const mode of ['rust', 'legacy', 'fallback']) fs.writeFileSync(path.join(os.tmpdir(), `agv-navigation-${width}-${names[i]}-${mode}.png`), screenshots[mode][i]);
+        if (!legacyMatches) {
+          for (const mode of ['rust', 'legacy']) fs.writeFileSync(path.join(os.tmpdir(), `agv-navigation-${width}-${names[i]}-${mode}.png`), screenshots[mode][i]);
         }
         assert.ok(legacyMatches, `${width}px ${names[i]} Rust and legacy screenshots differ`);
-        assert.ok(fallbackMatches, `${width}px ${names[i]} Rust and fallback screenshots differ`);
       }
-      console.log(`${width}px: four tabs, accessibility state, programmatic navigation and both fallbacks match`);
+      console.log(`${width}px: four tabs, keyboard navigation, programmatic navigation and idempotent mount match`);
     }
   } finally { await browser.close(); }
 }
