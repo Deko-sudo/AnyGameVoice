@@ -10,6 +10,7 @@ mod navigation;
 mod picker;
 mod player;
 mod project;
+mod project_io;
 mod setup;
 
 #[wasm_bindgen(start)]

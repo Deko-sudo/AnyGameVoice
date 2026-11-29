@@ -60,3 +60,18 @@ impl Listener {
         })
     }
 }
+
+pub(crate) async fn delay(ms: i32) -> Result<(), JsValue> {
+    use js_sys::Promise;
+    use wasm_bindgen_futures::JsFuture;
+    JsFuture::from(Promise::new(&mut |resolve, reject| {
+        if let Err(error) = web_sys::window()
+            .unwrap()
+            .set_timeout_with_callback_and_timeout_and_arguments_0(&resolve, ms)
+        {
+            let _ = reject.call1(&JsValue::UNDEFINED, &error);
+        }
+    }))
+    .await?;
+    Ok(())
+}

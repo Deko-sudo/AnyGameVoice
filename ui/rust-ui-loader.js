@@ -13,6 +13,7 @@ try {
   await rust.default();
   Object.assign(window, {
     studioRust: rust,
+    downloadJson: rust.download_json,
     agvSetup: {offer: rust.setup_offer, restore: rust.setup_restore},
     agvAuto: {start: rust.auto_start, remember: rust.remember_job, restore: rust.auto_restore,
       prepare: rust.auto_prepare, issue: rust.auto_issue, loaded: rust.auto_loaded,
@@ -33,6 +34,7 @@ try {
     dubbingRequest: rust.dubbing_request,
   });
   for (const src of ['/assets/studio.js?v=0.1.1-20', '/assets/model-studio.js?v=0.1.1-32']) await loadScript(src);
+  rust.mount_project_io();
   rust.mount_setup();
   rust.mount_automatic();
   rust.mount_player();

@@ -125,10 +125,6 @@ async function openDemo() {
   try { const demo = await api(`/api/studio/demo?sdk=${encodeURIComponent($('renpy-sdk').value.trim())}`); $('game-path').value = demo.path; await loadGame(true, {out: demo.out}); }
   catch (error) { notice(friendlyError(error), 'error'); if (friendlyError(error).includes('SDK')) window.agvSetup?.offer('demo'); }
 }
-function downloadJson(data, filename) {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], {type: 'application/json'}));
-  const anchor = el('a'); anchor.href = url; anchor.download = filename; document.body.append(anchor); anchor.click(); anchor.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
 function renderJob() {
   if (studioRust.current_job()) window.agvAuto?.job(studioRust.current_job());
   const box = $('jobs-content'); box.replaceChildren(); const job = studioRust.current_job();
@@ -278,71 +274,6 @@ for (const id of ['voice-path', 'output-path', 'voice-language', 'voice-emotion'
 $('generate-button').addEventListener('click', () => { if ($('auto-mode').checked) window.agvAuto?.start(); else generate(); });
 $('cancel-button').addEventListener('click', async () => { try { await api(`/api/studio/mod/${studioRust.current_job().id}/cancel`, {}); studioRust.current_job().status = 'cancelling'; renderJob(); } catch (error) { notice(friendlyError(error), 'error'); } });
 $('new-project').addEventListener('click', resetProject);
-$('save-project').addEventListener('click', () => { downloadJson(settings(), 'anygamevoice-project.json'); notice('Настройки проекта сохранены. Их можно открыть кнопкой «Открыть проект».', 'success'); });
-$('import-project').addEventListener('click', () => $('project-file').click());
-async function validateProjectJson(raw) {
-  if (raw.length > 1000000) throw new Error('Файл проекта слишком большой.');
-  let data;
-  try { data = JSON.parse(raw); }
-  catch { throw new Error('Проверьте синтаксис JSON: кавычки, запятые и скобки.'); }
-  if (data?.schema !== 'anygamevoice-project' || data.version !== 1 || typeof data.path !== 'string' || !['piper', 'xtts', 'silero', 'bark'].includes(data.engine)) throw new Error('Выберите JSON-файл настроек, сохранённый AnyGameVoice.');
-  for (const key of ['out', 'voice', 'emotion', 'language']) if (typeof data[key] !== 'string') throw new Error('В файле проекта отсутствуют обязательные настройки.');
-  if (!data.character_voices || typeof data.character_voices !== 'object' || Array.isArray(data.character_voices) || Object.values(data.character_voices).some(v => typeof v !== 'string')) throw new Error('Некорректные назначения голосов.');
-  delete data.api_key;
-  if (data.base_url && !safeDubbingEndpoint(data.base_url)) throw new Error('Укажите HTTP(S)-адрес API без ключей и параметров.');
-  data.voice_blend = await api('/api/studio/project/voice-blend', data.voice_blend ?? defaultVoiceBlend());
-  return data;
-}
-
-async function applyProjectJson(data) {
-  if (typeof data.renpy_sdk === 'string') $('renpy-sdk').value = data.renpy_sdk;
-  $('auto-mode').checked = data.automatic === true; $('manual-settings').open = !$('auto-mode').checked;
-  setDubbing(data);
-  $('game-path').value = data.path; $('tts-engine').value = data.engine; $('voice-path').value = data.voice; $('voice-select').value = '';
-  $('voice-emotion').value = data.emotion; $('voice-language').value = data.language;
-  $('worker-count').value = [1, 2, 4].includes(data.workers) ? data.workers : 2;
-  studioRust.set_voice_blend(data.voice_blend);
-  renderVoiceOptions();
-  if (data.path.trim()) await loadGame(Boolean(data.demo), data);
-  else updateControls();
-}
-
-$('project-file').addEventListener('change', async event => {
-  const file = event.target.files[0]; if (!file) return;
-  try {
-    if (file.size > 1000000) throw new Error('Файл проекта слишком большой.');
-    await applyProjectJson(await validateProjectJson(await file.text()));
-  } catch (error) { notice(friendlyError(error), 'error'); } finally { event.target.value = ''; }
-});
-
-$('project-json-open').addEventListener('click', () => {
-  $('project-json-text').value = JSON.stringify(settings(), null, 2);
-  $('project-json-error').hidden = true;
-  $('project-json-dialog').showModal();
-});
-async function useProjectEditor(download) {
-  const errorText = $('project-json-error');
-  errorText.hidden = true;
-  $('project-json-apply').disabled = $('project-json-download').disabled = true;
-  try {
-    const data = await validateProjectJson($('project-json-text').value);
-    if (!$('project-json-dialog').open) return;
-    if (download) {
-      downloadJson(data, 'anygamevoice-project.json');
-    } else {
-      if (studioRust.game_path() && !data.path.trim()) throw new Error('Оставьте путь к открытой игре или создайте новый проект.');
-      $('project-json-dialog').close();
-      await applyProjectJson(data);
-      if (!data.path.trim() || studioRust.game_path() === data.path) notice('Настройки JSON применены.', 'success');
-    }
-  } catch (error) {
-    errorText.textContent = friendlyError(error); errorText.hidden = false;
-  } finally {
-    $('project-json-apply').disabled = $('project-json-download').disabled = false;
-  }
-}
-$('project-json-download').addEventListener('click', () => useProjectEditor(true));
-$('project-json-apply').addEventListener('click', () => useProjectEditor(false));
 $('scan-hardware').addEventListener('click', async () => {
   if (!$('game-path').value.trim()) { notice('Сначала укажите папку игры.', 'error'); return; }
   $('scan-hardware').disabled = true;

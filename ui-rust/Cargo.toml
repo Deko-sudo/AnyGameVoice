@@ -12,7 +12,7 @@ js-sys = "=0.3.102"
 wasm-bindgen = "=0.2.125"
 web-sys = { version = "=0.3.102", features = [
     "Window", "Document", "Element", "Node", "Event", "EventInit", "EventTarget", "DomTokenList",
-    "HtmlProgressElement", "Storage", "HtmlDetailsElement", "RequestInit", "Response", "Blob", "HtmlAudioElement", "HtmlMediaElement", "HtmlTextAreaElement", "HtmlDialogElement", "HtmlElement", "HtmlButtonElement", "HtmlInputElement", "HtmlSelectElement", "HtmlOptionElement", "Url",
+    "File", "FileList", "BlobPropertyBag", "HtmlProgressElement", "Storage", "HtmlDetailsElement", "RequestInit", "Response", "Blob", "HtmlAudioElement", "HtmlMediaElement", "HtmlTextAreaElement", "HtmlDialogElement", "HtmlElement", "HtmlButtonElement", "HtmlInputElement", "HtmlSelectElement", "HtmlOptionElement", "Url",
     "HtmlOptionsCollection", "NodeList", "ScrollIntoViewOptions", "ScrollLogicalPosition", "KeyboardEvent", "MouseEvent", "DomRect", "CssStyleDeclaration",
     "MutationObserver", "MutationObserverInit", "console",
 ] }

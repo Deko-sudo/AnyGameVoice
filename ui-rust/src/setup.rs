@@ -1,4 +1,5 @@
 //! Explicit component installation, progress and continuation of the saved project.
+use crate::dom::delay;
 use crate::project::{get, hidden, input, label, object, select, text};
 use crate::{
     automatic, cast, dialogue,
@@ -358,18 +359,6 @@ async fn complete(data: &JsValue, context: &JsValue) -> Result<(), JsValue> {
     if !project::game_path().is_empty() && (resume == "selected" || input("auto-mode")?.checked()) {
         automatic::auto_start(resume == "selected", false).await?;
     }
-    Ok(())
-}
-async fn delay(ms: i32) -> Result<(), JsValue> {
-    JsFuture::from(Promise::new(&mut |resolve, reject| {
-        if let Err(error) = web_sys::window()
-            .unwrap()
-            .set_timeout_with_callback_and_timeout_and_arguments_0(&resolve, ms)
-        {
-            let _ = reject.call1(&JsValue::UNDEFINED, &error);
-        }
-    }))
-    .await?;
     Ok(())
 }
 async fn poll() -> Result<(), JsValue> {
