@@ -7,7 +7,8 @@ const os = require('node:os');
 const path = require('node:path');
 
 let chromium;
-try { ({chromium} = require('playwright')); }
+const playwrightModule = process.env.AGV_PLAYWRIGHT_MODULE || 'playwright';
+try { ({chromium} = require(playwrightModule)); }
 catch (error) {
   console.error('Не удалось загрузить Playwright. Выполните `npm ci` в tests/ui_rust_parity/', error.message);
   process.exit(2);
@@ -316,7 +317,7 @@ async function main() {
     console.error('Не выполнено: проверки Rust/legacy, темы, размеры и скриншоты.');
     process.exit(2);
   }
-  console.log(`node=${process.version} playwright=${require('playwright/package.json').version} chromium=${browser.version()}`);
+  console.log(`node=${process.version} playwright=${require(playwrightModule + '/package.json').version} chromium=${browser.version()}`);
   try {
     for (const mode of MODES) await functional(browser, mode);
     if (!QUICK) {

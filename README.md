@@ -22,7 +22,7 @@ cargo install wasm-bindgen-cli --version 0.2.125 --locked
 scripts/build-rust-ui.sh
 ```
 
-Use Rust 1.97 or newer. See [the UI contract](docs/rust-ui-contract.md) for checks
+Use Rust 1.99.0 for reproducible browser artifacts. See [the UI contract](docs/rust-ui-contract.md) for checks
 and the preserved rollback point.
 
 ## ✨ Features

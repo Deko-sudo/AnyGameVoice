@@ -36,14 +36,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@1.99.0
         with:
           targets: wasm32-unknown-unknown
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: ui-rust
-      - run: cargo install wasm-bindgen-cli --version 0.2.125 --locked
+      - uses: actions/cache@v4
+        id: bindgen-cache
+        with:
+          path: ~/.cargo/bin/wasm-bindgen
+          key: ${{ runner.os }}-wasm-bindgen-cli-0.2.125
+      - if: steps.bindgen-cache.outputs.cache-hit != 'true'
+        run: cargo install wasm-bindgen-cli --version 0.2.125 --locked
       - run: cargo fmt --manifest-path ui-rust/Cargo.toml -- --check
       - run: cargo clippy --locked --manifest-path ui-rust/Cargo.toml --target wasm32-unknown-unknown --release --lib -- -D warnings
       - run: cargo clippy --locked --manifest-path ui-rust/Cargo.toml --release --bins -- -D warnings
@@ -67,10 +73,16 @@ jobs:
           node-version: '22'
       - run: pip install -e . httpx playwright==1.65.2
       - run: python -m playwright install --with-deps chromium
-      - run: npm install --prefix "$RUNNER_TEMP/agv-browser" playwright@1.65.2
+      - name: Reuse the Node driver shipped with Python Playwright
+        run: |
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          import playwright
+          with open(os.environ['GITHUB_ENV'], 'a') as env:
+              env.write(f'AGV_PLAYWRIGHT_MODULE={Path(playwright.__file__).parent / "driver" / "package"}\n')
+          PY
       - name: Run browser and rollback comparisons
-        env:
-          NODE_PATH: ${{ runner.temp }}/agv-browser/node_modules
         run: |
           python tests/browser/project_parity.py
           python tests/browser/model_checks.py

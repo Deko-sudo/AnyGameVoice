@@ -50,7 +50,7 @@ additional custom seeds, in light and dark modes.
 
 ## Build and validation
 
-Install Rust 1.97+, the `wasm32-unknown-unknown` target and exactly
+Install Rust 1.99.0, the `wasm32-unknown-unknown` target and exactly
 `wasm-bindgen-cli 0.2.125`, then run:
 
 ```sh
