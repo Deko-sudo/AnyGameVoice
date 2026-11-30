@@ -269,6 +269,10 @@ fn select_folder() -> Result<(), JsValue> {
         state
             .selection
             .take()
+            .filter(|selected| {
+                input("folder-path")
+                    .is_ok_and(|field| field.value().trim() == text(selected, "path"))
+            })
             .map(|selected| (text(&selected, "path"), state.purpose))
     });
     let Some((path, purpose)) = selected else {
@@ -521,6 +525,14 @@ pub fn mount_picker() -> Result<(), JsValue> {
                 }
             }
             Ok(())
+        })?);
+        listeners.push(Listener::new(by_id("folder-path")?, "input", |_| {
+            FOLDER.with(|slot| {
+                let mut state = slot.borrow_mut();
+                state.epoch += 1;
+                state.selection = None;
+            });
+            folder_loading("Нажмите Enter, чтобы открыть указанный путь.")
         })?);
         listeners.push(Listener::new(
             by_id("folder-path-form")?,

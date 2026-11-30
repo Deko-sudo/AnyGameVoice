@@ -15,6 +15,8 @@ class PickerFixture(Fixture):
         super().__init__()
         self.prepared = []
         self.held_folder = None
+        self.held_initial_folder = None
+        self.hold_initial_folder = False
         self.held_games = None
         self.hold_games = False
         self.games_mode = "found"
@@ -41,6 +43,10 @@ class PickerFixture(Fixture):
             return route.fulfill(json=self.games())
         if path == "folders":
             folder = parse_qs(url.query).get("path", [""])[0]
+            if not folder and self.hold_initial_folder:
+                self.held_initial_folder = route
+                self.hold_initial_folder = False
+                return
             if folder == "/slow":
                 self.held_folder = route
                 return
@@ -129,9 +135,18 @@ def exercise(browser, base):
 
         # The same folder dialog saves an SDK and does not open it as a game.
         page.locator("#manual-settings").evaluate("(d) => d.open = true")
+        fixture.hold_initial_folder = True
         page.locator("#browse-sdk").click()
         expect(page.locator("#folder-picker-title")).to_have_text("Выберите папку Ren’Py SDK")
-        navigate("/fixture/renpy-sdk")
+        path.fill("/fixture/renpy-sdk")
+        expect(page.locator("#folder-select")).to_be_disabled()
+        # An initial listing arriving during typing must not replace the new path.
+        assert fixture.held_initial_folder is not None
+        fixture.held_initial_folder.fulfill(json=fixture.folders(""))
+        expect(path).to_have_value("/fixture/renpy-sdk")
+        expect(page.locator("#folder-list")).to_contain_text("Нажмите Enter")
+        path.press("Enter")
+        expect(page.locator("#folder-select")).to_be_enabled()
         page.locator("#folder-select").click()
         expect(page.locator("#renpy-sdk")).to_have_value("/fixture/renpy-sdk")
         assert page.evaluate("localStorage.getItem('agv-renpy-sdk')") == "/fixture/renpy-sdk"
