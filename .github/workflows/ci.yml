@@ -83,6 +83,8 @@ jobs:
               env.write(f'AGV_PLAYWRIGHT_MODULE={Path(playwright.__file__).parent / "driver" / "package"}\n')
           PY
       - name: Run browser and rollback comparisons
+        env:
+          AGV_PARITY_EVIDENCE: ${{ runner.temp }}/agv-parity-evidence
         run: |
           python tests/browser/project_parity.py
           python tests/browser/model_checks.py
@@ -93,3 +95,10 @@ jobs:
           python tests/browser/project_files.py
           python tests/browser/mod_actions.py
           python tests/browser/legacy_checks.py
+      - name: Preserve failed screenshot comparisons
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-parity-evidence
+          path: ${{ runner.temp }}/agv-parity-evidence/
+          if-no-files-found: ignore

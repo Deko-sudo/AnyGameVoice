@@ -6,7 +6,6 @@ Set AGV_CHROMIUM_EXECUTABLE to use an existing compatible Chromium binary.
 """
 from contextlib import contextmanager
 from io import BytesIO
-from hashlib import sha256
 import os
 import json
 from pathlib import Path
@@ -21,6 +20,7 @@ import wave
 from zipfile import ZipFile
 
 from playwright.sync_api import expect, sync_playwright
+from png_compare import equivalent
 
 ROOT = Path(__file__).resolve().parents[2]
 TAG = "stable-before-rust-ui-722835d"
@@ -131,7 +131,7 @@ def component_screens(page, component):
             page.mouse.move(0, 0)
             expect(page.locator("html")).to_have_attribute("data-mode", mode)
             png = page.locator(component).screenshot(animations="disabled")
-            shots[width, mode] = sha256(png).hexdigest()
+            shots[width, mode] = png
     page.set_viewport_size({"width": 1280, "height": 900})
     return shots
 
@@ -299,7 +299,15 @@ def main():
                     results.append(exercise(browser, base))
                 print(label, "startup, table, trial, translation and reload passed", flush=True)
             assert results[0][:2] == results[1][:2], "Rendered rows or requests differ from rollback"
-            different = [key for key, image in results[0][2].items() if results[1][2][key] != image]
+            different = [(name, key) for name, shots in results[0][2].items()
+                         for key, png in shots.items() if not equivalent(png, results[1][2][name][key])]
+            if different:
+                evidence = Path(os.getenv("AGV_PARITY_EVIDENCE", "/tmp/agv-parity-evidence"))
+                evidence.mkdir(parents=True, exist_ok=True)
+                for name, (width, mode) in different:
+                    for index, label in enumerate(("rollback", "current")):
+                        (evidence / f"{name}-{width}-{mode}-{label}.png").write_bytes(results[index][2][name][width, mode])
+                print(f"Screenshot evidence: {evidence}", flush=True)
             assert not different, f"Table screenshots differ for {different}"
             print("Matching requests, rows and 60 studio screenshots", flush=True)
         finally:

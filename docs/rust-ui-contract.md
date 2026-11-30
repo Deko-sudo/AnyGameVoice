@@ -86,11 +86,11 @@ it afterwards. API fixtures prevent access to real games, credentials or paid se
 Rollback comparisons unpack the pinned Git tag into a temporary directory, without
 switching or resetting a worktree. They compare request bodies, restored project
 files, 60 studio screenshots, 84 wizard/research screenshots, 240 palette modes and
-12 custom-theme screenshots at 320, 375, 390, 768, 1280 and 1920 pixels. Model and appearance comparisons allow at most 0.05% of pixels (capped at 128,
+12 custom-theme screenshots at 320, 375, 390, 768, 1280 and 1920 pixels. Studio, model and appearance comparisons allow at most 0.05% of pixels (capped at 128,
 with a four-pixel floor for small components) to differ by no more than two
 channel units out of 255. This bounds observed Chromium rounding at rounded
 control corners. Navigation retains its four-pixel limit. Layout and substantive
-color differences fail. The 60 studio snapshots are byte-exact.
+color differences fail. Failed comparisons retain both PNG files as CI artifacts.
 
 Run `pytest` for Python. Set `AGV_RENPY_SDK` to run the real SDK dialogue-ID export
 check. Browser fixture synthesis and provider responses validate integration and
