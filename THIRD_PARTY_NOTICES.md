@@ -8,10 +8,13 @@ with redistributed copies. Third-party software and voice models retain their ow
 - **Manrope** — SIL Open Font License 1.1. Copyright 2018 The Manrope Project Authors.
   The font and the complete license are in `ui/fonts/`.
   Source: https://github.com/sharanda/manrope
-- **Material Color Utilities 0.3.0** — Apache-2.0. Copyright 2021 Google LLC.
-  Generates built-in palettes at build time and custom palettes in the browser.
-  The browser bundle is served locally from ui/custom-color.js.
-  Source and license: https://github.com/material-foundation/material-color-utilities
+- **Material Colors 0.5.0** — MIT OR Apache-2.0, Rust port of Material Color Utilities.
+  Computes built-in palettes during the Rust build and custom palettes in WebAssembly.
+  License copies are in `ui/licenses/material-colors-MIT.txt` and
+  `ui/licenses/material-colors-APACHE.txt`. Upstream reference color fixtures retain
+  the Material Color Utilities attribution: Copyright 2021 Google LLC, Apache-2.0.
+  Source: https://github.com/Aiving/material-colors
+  Original algorithms: https://github.com/material-foundation/material-color-utilities
 - Icons, layout, theme picker and the demo scene are project assets under Apache-2.0.
 
 ## Optional speech engines and models

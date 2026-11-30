@@ -1,12 +1,19 @@
 """Guard readable text and complete offline schemes across every shipped palette."""
 
 import json
+import re
 from pathlib import Path
 
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-CATALOG = json.loads((ROOT / 'ui' / 'themes.js').read_text(encoding='utf-8').split('window.AnyGameVoiceThemes = ', 1)[1].rstrip(';\n'))
+CSS = (ROOT / 'ui' / 'themes.css').read_text(encoding='utf-8')
+SEEDS = (ROOT / 'ui-rust' / 'src' / 'theme_catalog.rs').read_text(encoding='utf-8')
+CATALOG = [dict(id=id, name=name, schemes={}) for id, name in
+           re.findall(r'\(\s*"([a-z0-9-]+)",\s*"([^"\n]+)",\s*"#[a-fA-F0-9]{6}"', SEEDS)]
+for id, mode, declarations in re.findall(r':root\[data-theme="([^"]+)"\]\[data-mode="(light|dark)"\],[^{]+\{([^}]+)\}', CSS):
+    theme = next(theme for theme in CATALOG if theme['id'] == id)
+    theme['schemes'][mode] = dict(re.findall(r'--md-([a-z-]+):\s*(#[a-f0-9]{6});', declarations))
 
 
 def luminance(color):

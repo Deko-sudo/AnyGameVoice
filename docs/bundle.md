@@ -1,7 +1,7 @@
 # Native Bundle (PyInstaller)
 
 Single-file executable with the full CLI + web UI, no Python needed
-on the target machine (~13-16MB, console app).
+on the target machine (console app; size depends on the platform and dependencies).
 
 ## Build locally
 
@@ -39,7 +39,7 @@ python scripts/build_bundle.py --tauri-sidecar [--target TRIPLE]
 ```
 
 Copies the binary to
-`src-tauri/binaries/anygamevoice-<triple>[.exe]` (git-ignored,
+`src-tauri/binaries/anygamevoice-backend-<triple>[.exe]` (git-ignored,
 declared in `tauri.conf.json > bundle.externalBin`). The Rust shell
 (`src-tauri/src/main.rs`) prefers the sidecar and falls back to
 `python app/main.py ui` in dev. Then `cargo tauri build`.
@@ -47,8 +47,11 @@ declared in `tauri.conf.json > bundle.externalBin`). The Rust shell
 ## CI / releases
 
 `.github/workflows/build.yml`: builds Windows + Linux + macOS on
-manual dispatch, attaches bundles to GitHub Releases on `v*` tags:
+manual dispatch, attaches bundles to GitHub Releases on `v*` tags. Rust asset
+reproducibility, Python tests, browser parity and native-shell compilation are
+required before publication:
 
 ```bash
-git tag v0.1.0 && git push origin v0.1.0
+git tag v0.1.1
+git push origin v0.1.1
 ```

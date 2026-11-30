@@ -16,7 +16,7 @@ Usage:
   python scripts/build_bundle.py --tauri-sidecar [--target TRIPLE]
 
 --tauri-sidecar copies dist/<name> to
-src-tauri/binaries/<name>-<target-triple>[.exe] for `cargo tauri build`.
+src-tauri/binaries/<name>-backend-<target-triple>[.exe] for `cargo tauri build`.
 """
 
 import argparse
@@ -103,7 +103,7 @@ def tauri_sidecar(binary: str, name: str, triple: str = "") -> str:
     ext = ".exe" if triple.endswith("windows-msvc") else ""
     dest_dir = os.path.join(REPO, "src-tauri", "binaries")
     os.makedirs(dest_dir, exist_ok=True)
-    dest = os.path.join(dest_dir, f"{name}-{triple}{ext}")
+    dest = os.path.join(dest_dir, f"{name}-backend-{triple}{ext}")
     shutil.copy2(binary, dest)
     print(f"Sidecar: {dest}")
     print("Declare it in tauri.conf.json > bundle.externalBin, then `cargo tauri build`.")

@@ -16,11 +16,13 @@ const BACKEND_PORT: u16 = 8000;
 
 /// Triple-specific sidecar names produced by scripts/build_bundle.py.
 const SIDECAR_NAMES: &[&str] = &[
-    "anygamevoice-x86_64-pc-windows-msvc.exe",
-    "anygamevoice-x86_64-unknown-linux-gnu",
-    "anygamevoice-aarch64-unknown-linux-gnu",
-    "anygamevoice-x86_64-apple-darwin",
-    "anygamevoice-aarch64-apple-darwin",
+    "anygamevoice-backend",
+    "anygamevoice-backend.exe",
+    "anygamevoice-backend-x86_64-pc-windows-msvc.exe",
+    "anygamevoice-backend-x86_64-unknown-linux-gnu",
+    "anygamevoice-backend-aarch64-unknown-linux-gnu",
+    "anygamevoice-backend-x86_64-apple-darwin",
+    "anygamevoice-backend-aarch64-apple-darwin",
 ];
 
 fn backend_up() -> bool {
@@ -71,8 +73,7 @@ fn spawn_backend() -> Option<Child> {
     // Repo root = two levels above the running binary in dev
     // (src-tauri/target/debug), one level in a bundled install.
     let candidates = [
-        std::path::PathBuf::from("../../app/main.py"),
-        std::path::PathBuf::from("../app/main.py"),
+        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../app/main.py"),
         std::path::PathBuf::from("app/main.py"),
     ];
     let script = candidates.iter().find(|p| p.is_file())?;
@@ -107,6 +108,7 @@ fn main() {
                 if let Ok(mut guard) = backend.lock() {
                     if let Some(mut child) = guard.take() {
                         let _ = child.kill();
+                        let _ = child.wait();
                     }
                 }
             }

@@ -3,10 +3,8 @@ recursive-include examples *.rpy
 include voices/presets/.gitkeep
 
 include LICENSE NOTICE THIRD_PARTY_NOTICES.md
-include scripts/generate-themes.mjs
-include scripts/theme-tools/package.json scripts/theme-tools/package-lock.json
-include scripts/theme-tools/schemes.mjs
 
 include ui-rust/Cargo.toml ui-rust/Cargo.lock
 recursive-include ui-rust/src *.rs
+recursive-include ui-rust/tests *.rs *.tsv
 include scripts/build-rust-ui.sh

@@ -16,8 +16,11 @@ class BuildPy(build_py):
         for resource in ('ui', 'examples', 'voices/presets'):
             source = root / resource
             if source.is_dir():
-                shutil.copytree(source, Path(self.build_lib) / 'app' / '_resources' / resource,
-                                dirs_exist_ok=True, ignore=shutil.ignore_patterns('__pycache__'))
+                destination = Path(self.build_lib) / 'app' / '_resources' / resource
+                if destination.exists():
+                    shutil.rmtree(destination)
+                shutil.copytree(source, destination,
+                                ignore=shutil.ignore_patterns('__pycache__'))
 
     def get_outputs(self, include_bytecode=1):
         outputs = super().get_outputs(include_bytecode)

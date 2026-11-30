@@ -8,6 +8,23 @@ No ads. No tracking. No paywalls. Just modding.
 
 ---
 
+The **0.1.1 studio interface is maintained in Rust** (`ui-rust/`) and runs as
+WebAssembly in the browser or optional Tauri window. Python runs the local server
+and dubbing pipeline. The appearance, 120 palettes, custom themes and existing
+project JSON files remain compatible. HTML, CSS and JavaScript in `ui/` are generated
+browser assets; Node.js is not needed to build or run the application.
+
+To rebuild the interface after changing Rust sources:
+
+```bash
+rustup target add wasm32-unknown-unknown
+cargo install wasm-bindgen-cli --version 0.2.125 --locked
+scripts/build-rust-ui.sh
+```
+
+Use Rust 1.97 or newer. See [the UI contract](docs/rust-ui-contract.md) for checks
+and the preserved rollback point.
+
 ## ✨ Features
 
 - 🎯 **Drag & Drop** — Just drop your game folder

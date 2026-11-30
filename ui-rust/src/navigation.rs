@@ -82,3 +82,9 @@ pub fn mount_navigation() -> Result<(), JsValue> {
     }
     result
 }
+
+#[wasm_bindgen]
+pub fn unmount_navigation() {
+    LISTENERS.with(|listeners| listeners.borrow_mut().clear());
+    MOUNTED.with(|mounted| mounted.set(false));
+}

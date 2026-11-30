@@ -9,9 +9,10 @@ Version 0.1.1 will ship the full studio interface migration to Rust. Python cont
 - [x] Port component setup, cancellation and progress recovery.
 - [x] Port project file import, export and JSON editing.
 - [x] Port manual task rendering, mod actions and the shared studio API client.
-- [ ] Finish the model picker.
-- [ ] Port appearance, custom palettes, screen layout and the remaining styles. Remove the transitional JavaScript loader and bridges.
-- [ ] Verify existing project files, the 120 built-in palettes, custom themes and the dubbing workflow in the browser and Tauri. Compare with the stable version before merging into `main` and tagging `v0.1.1`.
+- [x] Port the model picker, provider wizard, research reports and actor references.
+- [x] Port appearance and custom colors; generate screen markup, styles and browser bindings from Rust. Remove the former application scripts.
+- [x] Verify project compatibility, 120 palettes, custom themes and browser workflows against the rollback version; compile the Tauri shell.
+- [ ] Validate packaged resources, finish cross-platform builds, merge into `main` and publish `v0.1.1`.
 
 The [UI migration contract](docs/rust-ui-contract.md) describes the interfaces and rollback checks.
 

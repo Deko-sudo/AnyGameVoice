@@ -14,3 +14,4 @@ cargo build --lib --locked --manifest-path ui-rust/Cargo.toml --target wasm32-un
 wasm-bindgen --target web --no-typescript --out-dir ui/rust-ui --out-name anygamevoice_ui \
   ui-rust/target/wasm32-unknown-unknown/release/anygamevoice_ui.wasm
 cargo run --quiet --locked --release --manifest-path ui-rust/Cargo.toml --bin studio-styles -- ui/rust-ui/dialogue.css
+cargo run --quiet --locked --release --manifest-path ui-rust/Cargo.toml --bin build-ui -- ui

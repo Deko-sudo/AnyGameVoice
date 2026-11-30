@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 def _banner():
     print("=" * 50)
-    print("  AnyGameVoice v0.1.0")
+    print("  AnyGameVoice v0.1.1")
     print("  AI Voice Modding Tool")
     print("=" * 50)
 

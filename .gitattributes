@@ -1,0 +1,7 @@
+# Browser output is rebuilt from ui-rust; GitHub should count maintained sources.
+ui/index.html linguist-generated=true
+ui/*.css linguist-generated=true
+ui/*.js linguist-generated=true
+ui/rust-ui/* linguist-generated=true
+# Historical JavaScript implementations exist only as parity-test references.
+tests/ui_rust_parity/*baseline*.js linguist-vendored=true

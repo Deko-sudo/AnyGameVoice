@@ -61,8 +61,8 @@ async function main() {
           if (mode !== 'legacy') return route.continue();
           const response = await route.fetch();
           const source = await response.text();
-          assert.ok(source.includes('rust.mount_navigation();'));
-          return route.fulfill({response, body: source.replace('rust.mount_navigation();', "await import('/assets/navigation-baseline-fixture.js');")});
+          assert.ok(source.includes('await rust.boot_studio();'));
+          return route.fulfill({response, body: source.replace('await rust.boot_studio();', "await rust.boot_studio(); rust.unmount_navigation(); await import('/assets/navigation-baseline-fixture.js');")});
         });
         await page.route('**/assets/navigation-baseline-fixture.js', route => route.fulfill({contentType: 'text/javascript', path: path.join(__dirname, 'ui_rust_parity', 'navigation-baseline-fixture.js')}));
         await page.goto(url.origin, {waitUntil: 'load'});

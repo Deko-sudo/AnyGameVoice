@@ -1,73 +1,109 @@
-# Контракт интерфейса при переносе на Rust
+# Rust UI contract — v0.1.1
 
-Рабочая ветка `rust-ui-migration`. Стабильная версия до начала переноса закреплена тегом `stable-before-rust-ui-722835d`. Этот документ описывает состояние на этапе сосуществования Rust и JavaScript.
+The studio's maintained interface code is Rust. Python continues to own the local
+API and dubbing pipeline. The optional native window is also Rust/Tauri.
+The rollback tag `stable-before-rust-ui-722835d` pins
+`722835d09db955e1299c97ebdbf307549ec48bba`; it is retained on GitHub.
 
-## Владение состоянием
+## Ownership
 
-| Данные или действие | Текущий владелец | Контракт для переноса |
-| --- | --- | --- |
-| Путь игры, текущая задача, каталог голосов, занятость и параметры проекта | `ui-rust/src/project.rs`, `player.rs` | Открытие проекта выполняет Rust. Оставшиеся скрипты обращаются к единому хранилищу через `studioRust`. |
-| Реплики, результаты, страницы и фильтрация | `ui-rust/src/dialogue.rs` | Загрузка проекта заменяет реплики и очищает результаты. Обновление задачи сопоставляет результат по файлу, номеру строки, персонажу и исходному тексту. |
-| Персонажи и назначения голосов | `ui-rust/src/cast.rs` | Список обновляется при открытии и сбросе проекта. Выбор модели и произвольного пути записывается в Rust, включая импорт JSON и восстановление задачи. |
-| Настройки перевода и сессионный ключ из поля | `ui-rust/src/dubbing.rs` и элементы `dub-*` | `dubbingSettings()` формирует сохраняемую часть; `dubbingRequest(trial)` добавляет сессионный ключ и подтверждение облачного запроса. Секрет не включается в сохранённые настройки. |
-| Выбор игры и папки, автоматический запуск и восстановление задачи | `ui-rust/src/picker.rs`, `automatic.rs` | Временный `window.agvAuto` ссылается на Rust-функции. Запоздавшие ответы сканирования проверяются по версии открытого окна. |
-| Мастер провайдеров, выбранные модели, исследование и сессионные ключи | `ui/model-studio.js`, интерфейс `window.agvModels` | Ключи OpenRouter и своего API остаются в памяти вкладки; `translationToken` проверяет провайдера и адрес. |
-| Подготовка компонентов и восстановление её задачи | `ui-rust/src/setup.rs`, интерфейс `window.agvSetup` | Подготовка, воспроизведение и генерация взаимно исключаются. Прерванная подготовка восстанавливается из sessionStorage. |
-| Цвета, 120 встроенных палитр и пользовательские темы | `ui/appearance.js`, `ui/custom-color.js`, сгенерированные `ui/themes.*` | Пользовательские настройки и расчёт цветов должны оставаться совместимыми. |
-| Три стилизованных списка | `ui-rust/src/material_select.rs` | DOM `select` пока источник выбранного значения. Rust отражает его в кнопке/меню и отправляет ровно одно событие `input` и одно `change` на выбор. |
+| Component | Rust source |
+| --- | --- |
+| Project metadata, voice configuration, busy state | `ui-rust/src/project.rs`, `player.rs`, `studio.rs` |
+| Dialogue rows, filtering, paging and result matching | `dialogue.rs` |
+| Cast and voice assignments | `cast.rs` |
+| Translation settings and requests | `dubbing.rs` |
+| Folder, Steam library and SDK selection | `picker.rs` |
+| Automatic generation and job recovery | `automatic.rs` |
+| Installation consent, UUID task progress and recovery | `setup.rs` |
+| Project JSON import, export and editor | `project_io.rs` |
+| Manual jobs, playback, mod verification and removal | `jobs.rs` |
+| Cloud/local wizard, provider connections, rankings, research and references | `models/` |
+| Appearance, storage and custom palettes | `appearance.rs`, `color_scheme.rs`, `theme_catalog.rs` |
+| Page markup and the complete stylesheet | `page_assets/` |
+| Browser asset and binding generation | `bin/build-ui.rs`, `bin/studio-styles.rs` |
 
-## Временная граница Rust и JavaScript
+`ui/index.html`, `studio.css`, `themes.css`, `rust-ui-loader.js` and `rust-ui/`
+are build outputs. Do not edit them directly. The loader only imports WebAssembly,
+binds Rust exports to the existing interop names and starts the Rust application.
+It contains no model, project, theme or dubbing implementation. JavaScript under
+`tests/` is test tooling and historical parity fixtures, never an application fallback.
+SVG, font and license files remain distribution assets.
 
-- Страница загружает `ui/rust-ui-loader.js`, затем WebAssembly из `ui/rust-ui/` и оставшиеся временные скрипты студии в установленном порядке. Дублирующие исходники `ui/dubbing.js` и `ui/material-select.js` удалены. Если WASM не загружен, студия показывает ошибку запуска: для дальнейшей работы требуется исправить установку, а для отката доступен стабильный тег. В браузере без Popover API остаются исходные `select`.
-- Общее состояние проекта и флаги занятости принадлежат Rust. Прежняя лексическая переменная `state` и мост `agvDubbingStudio` удалены. Предварительный синтез и проигрывание находятся в `player.rs`. Файл `studio.js` удалён. Общие элементы и настройки находятся в `studio.rs`, локальный транспорт API — в `network.rs`, ручная генерация и действия с модом — в `jobs.rs`. Файлы проектов, загрузки JSON и редактор находятся в `project_io.rs`.
-- `window.syncMaterialSelects()` вызывается из `updateControls()` и `setDubbing()`, чтобы изменения исходных элементов отразились в Rust-меню. Это временная функция, а не второе хранилище данных.
-- `window.setTab` вызывает `set_navigation_tab()`. Активный раздел определяется по кнопке с `aria-current="page"` и видимой панели. Обновление вкладок больше не требует отдельной переменной в JS.
-- Оба экрана используют существующие классы CSS и API браузера через `web-sys`. `window.studioRust` даёт оставшимся скриптам доступ к репликам, персонажам и назначениям. Сохранение проекта получает обычный объект `character_voices` через `assignments()`.
-- `mount_material_selects()` допускает повторный вызов без дублирования элементов и обработчиков. `unmount_material_selects()` снимает обработчики и наблюдатели, удаляет созданные элементы, сохраняет выбранные значения и возвращает прежнее состояние `hidden`.
-- При частичной ошибке инициализации Rust отменяет созданные элементы и обработчики и сообщает об ошибке загрузчику. При отключении восстанавливается предыдущий `window.syncMaterialSelects`, если Rust всё ещё владеет этим свойством.
-- `updateControls()` рассылает событие `agv:controls`; его слушают автоматический режим, подготовка и мастер моделей. При переносе общий флаг занятости и все подписчики должны меняться согласованно.
-- Порядок загрузки и асинхронность важны. Инициализация студии получает голоса и языки по API, затем восстанавливает задачу и подготовку. Rust-компонент может смонтироваться до или после получения списка, поэтому следит за изменениями исходного `select`.
-- До удаления переходной границы для каждого перенесённого сценария должен быть один владелец записи, проверка количества событий и поведенческое сравнение с тегом стабильной версии.
+## Compatibility and lifetime
 
-## Сохранённые данные
+Existing schema-version-1 project files, localStorage appearance and first-run
+preferences, sessionStorage job recovery and custom theme identifiers remain
+compatible. Project JSON never includes API keys. Provider keys live only in WASM
+memory for the current tab; custom credentials are matched to their endpoint.
+Cloud transmission still requires the existing confirmation.
 
-- JSON проекта использует `schema: "anygamevoice-project"` и `version: 1`. Включает путь игры и результата, выбранный движок, голос, язык, режим, назначения персонажей, настройки перевода, `voice_blend` и `studio_context`. Старые проекты могут не содержать настройки перевода и должны открываться.
-- Импорт проходит через `validateProjectJson()` и `/api/studio/project/voice-blend`. Ключ `api_key` удаляется из импортируемого проекта; адрес своего API проверяется. Не добавлять секреты в проект, манифест, отчёт или журналы.
-- В localStorage используются `anygamevoice.appearance.v1`, `agv-renpy-sdk`, `agv-start-models-v1` и `agv-welcome-seen-v3`. В sessionStorage используются `agv-current-job` и `agv-component-setup`. Формат и восстановление проверяются перед заменой владельца.
-- Восстановление задачи проверяет путь проекта, поскольку после перезапуска сервер может повторно использовать числовой ID. Ответ от старой асинхронной операции не должен заменять состояние нового проекта.
+Each event listener is owned and removed when dropped; repeated mounting does not
+register duplicate listeners. Delegated actions survive list rerenders without
+retaining a closure for every row. Async folder, project, planning and job responses
+are checked against their current operation before changing the screen.
 
-## API и результаты
+Material Colors 0.5.0 is pinned with the 2021 Material specification and standard
+contrast. A reference fixture from the former Material Color Utilities 0.3.0
+implementation checks 7,936 color roles across the 120 built-in palettes and eight
+additional custom seeds, in light and dark modes.
 
-Интерфейс использует `/api/studio/prepare`, `/extract`, `/voices`, `/auto`, `/mod`, `/mod/{id}`, `/cancel`, `/audio/{line_id}`, `/preview`, `/setup/*`, `/models/*`, `/cloud/*` и другие текущие маршруты. Методы и форматы определяет `app/studio/ui_server.py`. Отдельный старый `/api/mod` остаётся в `app/ui_server.py`.
+## Build and validation
 
-Для пробы, полного дубляжа, перевода текста, ошибок и отмены проверять содержимое запроса, число запусков, состояние UI и сохранённый результат. Повторно использовать кэш можно только при совпадении параметров; установку мода и откат проверять на отдельной тестовой копии игры.
+Install Rust 1.97+, the `wasm32-unknown-unknown` target and exactly
+`wasm-bindgen-cli 0.2.125`, then run:
 
-## Проверка текущего модуля
+```sh
+scripts/build-rust-ui.sh
+cargo fmt --manifest-path ui-rust/Cargo.toml -- --check
+cargo clippy --locked --manifest-path ui-rust/Cargo.toml --target wasm32-unknown-unknown --release --lib -- -D warnings
+cargo clippy --locked --manifest-path ui-rust/Cargo.toml --release --bins -- -D warnings
+cargo test --locked --manifest-path ui-rust/Cargo.toml --test color_parity
+```
 
-Сборка выполняется `scripts/build-rust-ui.sh` с установленной целью `wasm32-unknown-unknown` и `wasm-bindgen 0.2.125`. Исходники и `Cargo.lock` находятся в `ui-rust/`; файлы `ui/rust-ui/` генерируются сборкой.
+A second build must leave `ui/` unchanged. CI enforces this. Browser artifacts are
+committed so end users do not need a Rust compiler or Node.js to launch the app.
 
-Браузерный тест `tests/test_rust_ui_lifecycle.cjs` запускается с установленным локально Playwright и переменной `AGV_UI_URL`, указывающей на отдельную студию на localhost. При необходимости `AGV_PLAYWRIGHT_MODULE` задаёт путь к пакету Playwright, `AGV_CHROMIUM_EXECUTABLE` — путь к Chromium. Проверка не использует реальные игры и облачные API.
+Install the app dependencies, Python Playwright and Chromium. Run:
 
-`tests/test_rust_navigation.cjs` запускается с теми же переменными. Он проверяет четыре вкладки мышью и клавиатурой, вызов из кода и отсутствие дублирования обработчиков. Снимки Rust и исторической тестовой фикстуры сравниваются на 390 и 1280 px; для единичных погрешностей сглаживания допускаются до четырёх пикселей с отклонением цвета не больше двух единиц из 255. `tests/test_rust_dubbing.cjs` проверяет параметры дубляжа, подтверждение отправки, секреты и сообщение об ошибке загрузки WASM. Тест `tests/ui_rust_parity/compare.cjs` сравнивает меню с исторической тестовой фикстурой по инструкции в соседнем README.
+```sh
+python tests/browser/project_parity.py
+python tests/browser/model_checks.py
+python tests/browser/appearance_checks.py
+python tests/browser/picker_checks.py
+python tests/browser/workflow_checks.py
+python tests/browser/setup_checks.py
+python tests/browser/project_files.py
+python tests/browser/mod_actions.py
+python tests/browser/legacy_checks.py
+```
 
-Эталонные снимки стабильного тега и первоначальной Rust-ветки сохранены вне репозитория в `outputs/rust-migration-evidence/baseline/`; параметры браузера и размеры находятся в `metadata.json`. Это локальные результаты конкретного окружения, а не замена переносимому набору тестов, который готовится отдельно.
+The last command also needs Node Playwright (`NODE_PATH` can point to its installation).
+`AGV_CHROMIUM_EXECUTABLE` can select an existing Chromium for both runners. Each
+script starts an isolated real FastAPI server on a free local port and terminates
+it afterwards. API fixtures prevent access to real games, credentials or paid services.
 
-## Воспроизводимое сравнение с точкой отката
+Rollback comparisons unpack the pinned Git tag into a temporary directory, without
+switching or resetting a worktree. They compare request bodies, restored project
+files, 60 studio screenshots, 84 wizard/research screenshots, 240 palette modes and
+12 custom-theme screenshots at 320, 375, 390, 768, 1280 and 1920 pixels. Model and appearance comparisons allow at most 0.05% of pixels (capped at 128,
+with a four-pixel floor for small components) to differ by no more than two
+channel units out of 255. This bounds observed Chromium rounding at rounded
+control corners. Navigation retains its four-pixel limit. Layout and substantive
+color differences fail. The 60 studio snapshots are byte-exact.
 
-Установите зависимости студии и Python Playwright в тестовое окружение, затем выполните `python -m playwright install chromium` и `python tests/browser/project_parity.py`. При наличии совместимого Chromium путь можно задать через `AGV_CHROMIUM_EXECUTABLE`.
+Run `pytest` for Python. Set `AGV_RENPY_SDK` to run the real SDK dialogue-ID export
+check. Browser fixture synthesis and provider responses validate integration and
+compatibility; they do not establish real voice quality, provider availability or
+subscription limits.
 
-Тест сверяет коммит тега, распаковывает его во временную папку и запускает настоящий FastAPI каждой версии на свободном локальном порту. Браузер получает статические ресурсы каждой версии из её собственной копии. Сценарий использует заданные ответы API и тестовый WAV. Он проверяет таблицу на шести размерах экрана в двух темах, выбор голоса и собственного пути, экспорт и импорт JSON, запросы пробы и перевода и восстановление после обновления страницы.
+## Safe rollback
 
-Для таблицы и экрана персонажей используются обычные DOM-компоненты на Rust через `web-sys`. Базовые стили статусов реплик и цвета персонажей описаны в `ui-rust/src/bin/studio-styles.rs`. Команда `scripts/build-rust-ui.sh` также собирает `ui/rust-ui/dialogue.css`. Браузер загружает его перед `studio.css`, поэтому действуют прежние адаптивные правила и переменные пользовательской темы.
+Create a separate checkout from the preserved tag; keep current work intact:
 
+```sh
+git clone --branch stable-before-rust-ui-722835d https://github.com/Deko-sudo/AnyGameVoice.git AnyGameVoice-stable
+```
 
-Выбор папки, библиотеки и SDK проверяется командой `python tests/browser/picker_checks.py`. В сценарий входят ошибка доступа к каталогу, повторное открытие, возврат фокуса, поиск по библиотеке и запоздавшие ответы сервера. `python tests/browser/workflow_checks.py` проверяет ошибку запуска, повторную пробу, отмену, восстановление и несовпадение пути игры после перезапуска. Оба сценария используют те же Python Playwright и Chromium, что и `project_parity.py`.
-
-
-Установка компонентов использует строковый UUID задачи из Python API. Проверка `python tests/browser/setup_checks.py` подтверждает явное разрешение на загрузку, прогресс, восстановление после обновления страницы, повтор после ошибки отмены, сохранение SDK, продолжение после временной сетевой ошибки и обработку перезапуска сервера. Все ответы в браузерном сценарии задаются фикстурой. Сами загрузки компонентов проверяются отдельно.
-
-
-`python tests/browser/project_files.py` проверяет старую схему проекта версии 1, повреждённый JSON, размер файла, повторное применение после ошибки, исключение API-ключа из выгрузки и назначения для персонажа с именем `__proto__`. Ограничение длины текста считается в UTF-16, как в прежнем браузерном обработчике.
-
-
-`python tests/browser/mod_actions.py` проверяет повтор после ошибки проверки мода, повторную успешную проверку, открытие папки, команду запуска, выгрузку манифеста и отключение. Эти действия используют фикстуры API. После перерисовки результатов кнопки проверки синхронизируются с общей занятостью студии.
+The release build packages the generated assets, checks the native Rust shell and
+publishes platform bundles only after required checks finish successfully.
