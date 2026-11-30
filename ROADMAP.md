@@ -1,8 +1,8 @@
 # Roadmap
 
-## v0.1.1 — Rust interface (in progress)
+## [v0.1.1 — Rust interface](https://github.com/Deko-sudo/AnyGameVoice/releases/tag/v0.1.1)
 
-Version 0.1.1 will ship the full studio interface migration to Rust. Python continues to run the local server and dubbing pipeline. The browser build generates its HTML, CSS and WebAssembly bindings from the maintained sources.
+Version 0.1.1 ships the full studio interface migration to Rust. Python continues to run the local server and dubbing pipeline. The browser build generates its HTML, CSS and WebAssembly bindings from the maintained sources.
 
 - [x] Port dubbing controls, navigation, dialogue rows and character voice assignments.
 - [x] Port game and folder selection, project loading, playback and automatic job recovery.
@@ -12,11 +12,13 @@ Version 0.1.1 will ship the full studio interface migration to Rust. Python cont
 - [x] Port the model picker, provider wizard, research reports and actor references.
 - [x] Port appearance and custom colors; generate screen markup, styles and browser bindings from Rust. Remove the former application scripts.
 - [x] Verify project compatibility, 120 palettes, custom themes and browser workflows against the rollback version; compile the Tauri shell.
-- [ ] Validate packaged resources, finish cross-platform builds, merge into `main` and publish `v0.1.1`.
+- [x] Validate packaged resources, finish cross-platform builds, merge into `main` and publish `v0.1.1`.
 
 The [UI migration contract](docs/rust-ui-contract.md) describes the interfaces and rollback checks.
 
 ## Completed
+
+- [x] [v0.1.1 release — Rust studio, 120 palettes and compatible projects](https://github.com/Deko-sudo/AnyGameVoice/releases/tag/v0.1.1)
 
 - [x] Project initialization
 - [x] Repository setup

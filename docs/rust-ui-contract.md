@@ -107,3 +107,18 @@ git clone --branch stable-before-rust-ui-722835d https://github.com/Deko-sudo/An
 
 The release build packages the generated assets, checks the native Rust shell and
 publishes platform bundles only after required checks finish successfully.
+
+## Published release verification
+
+Release [v0.1.1](https://github.com/Deko-sudo/AnyGameVoice/releases/tag/v0.1.1)
+pins product commit `2506d1ef5d744d514940949560a9f9eb1a3a47e8`.
+[Build 46341373669](https://github.com/Deko-sudo/AnyGameVoice/actions/runs/46341373669)
+passed Python, Rust, browser comparisons, native-shell compilation and executable
+startup checks for Windows x86_64, Linux x86_64 and macOS ARM64. All three binaries
+and `SHA256SUMS` are public. Their GitHub digests match the checksum file.
+
+The downloaded Linux executable was launched separately and its 14 embedded UI
+resources were compared byte for byte with the checked-out Rust build.
+The tag was not moved while correcting CI tools: recovery builds compare all
+product paths with the tag, build the tagged sources and use current verification
+scripts for process cleanup.
