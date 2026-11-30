@@ -2,6 +2,11 @@ name: Build
 
 on:
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing release tag to rebuild and publish without moving it
+        type: string
+        default: ''
   push:
     tags: ["v*"]
 
@@ -23,6 +28,33 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.release_tag || github.ref }}
+          fetch-depth: 0
+      - name: Verify recovery builds use the same product sources
+        if: inputs.release_tag != ''
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          WORKFLOW_SHA: ${{ github.sha }}
+        run: |
+          python - <<'PY'
+          import os, re, subprocess
+          tag = os.environ['RELEASE_TAG']
+          if not re.fullmatch(r'v[0-9]+\.[0-9]+\.[0-9]+', tag):
+              raise SystemExit('Use an existing vMAJOR.MINOR.PATCH tag')
+          paths = ['app', 'plugins', 'ui', 'ui-rust', 'src-tauri', 'pyproject.toml',
+                   'setup.py', 'requirements.txt', 'MANIFEST.in', 'LICENSE', 'NOTICE',
+                   'THIRD_PARTY_NOTICES.md', 'scripts/build_bundle.py', 'scripts/build-rust-ui.sh']
+          subprocess.run(['git', 'diff', '--exit-code', tag, os.environ['WORKFLOW_SHA'], '--', *paths], check=True)
+          PY
+      - name: Read current verification tools
+        if: inputs.release_tag != ''
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: .release-tools
+          sparse-checkout: scripts/check_bundle.py
+          sparse-checkout-cone-mode: false
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -48,7 +80,9 @@ jobs:
         run: |
           BIN="dist/anygamevoice"
           if [ "${{ runner.os }}" = "Windows" ]; then BIN="$BIN.exe"; fi
-          python scripts/check_bundle.py "$BIN"
+          CHECK="scripts/check_bundle.py"
+          if [ -f .release-tools/scripts/check_bundle.py ]; then CHECK=".release-tools/scripts/check_bundle.py"; fi
+          python "$CHECK" "$BIN"
       - name: Rename bundle per triple (avoid release name collisions)
         shell: bash
         run: |
@@ -66,13 +100,15 @@ jobs:
           retention-days: 30
 
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || inputs.release_tag != ''
     needs: bundle
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.release_tag || github.ref }}
       - name: Download artifacts
         uses: actions/download-artifact@v4
         with:
@@ -90,5 +126,6 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: bundles/**/*
-          body_path: docs/releases/${{ github.ref_name }}.md
+          tag_name: ${{ inputs.release_tag || github.ref_name }}
+          body_path: docs/releases/${{ inputs.release_tag || github.ref_name }}.md
           generate_release_notes: true

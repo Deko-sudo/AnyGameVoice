@@ -60,7 +60,13 @@ def check(binary):
                         raise AssertionError(f"Removed application code shipped: {legacy}")
                 print("Bundle 0.1.1: startup, offline Rust assets, WASM MIME, licenses and legacy-file removal passed")
             finally:
-                server.terminate()
+                if os.name == "nt":
+                    # The one-file bootloader owns a child Python process. Stop
+                    # this test's whole tree before removing its open log/state.
+                    subprocess.run(["taskkill", "/PID", str(server.pid), "/T", "/F"],
+                                   capture_output=True, check=False)
+                else:
+                    server.terminate()
                 try:
                     server.wait(timeout=10)
                 except subprocess.TimeoutExpired:
