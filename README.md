@@ -6,7 +6,7 @@ Drop a game folder → Choose voices → Get AI-generated voice-overs.
 
 No ads. No tracking. No paywalls. Just modding.
 
-**[0.1.1 Update](https://github.com/Deko-sudo/AnyGameVoice/releases/tag/v0.1.1-update)**
+**[0.1.1 Update](https://github.com/Deko-sudo/AnyGameVoice/releases/tag/v0.1.1-update.1)**
 moves the remaining project-owned JavaScript browser test runners to Rust.
 The original 0.1.1 release remains available for rollback.
 

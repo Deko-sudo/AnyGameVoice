@@ -80,13 +80,23 @@ impl Browser {
         self.action(
             "click",
             json!({"selector":format!("#{id}-menu"), "role":"option", "name":name}),
-        )
+        )?;
+        self.wait_for_closed_menus()
+    }
+    pub fn wait_for_closed_menus(&mut self) -> Result<()> {
+        // Popover visibility changes synchronously, but its queued `toggle`
+        // event updates aria-expanded later. Wait for both before inspecting it.
+        self.wait(r#"() => !document.querySelector('.material-select-menu:popover-open') && !document.querySelector('.material-select-trigger[aria-expanded="true"]')"#)
+    }
+    pub fn close_menu(&mut self) -> Result<()> {
+        self.key("Escape")?;
+        self.wait_for_closed_menus()
     }
     pub fn menu(&mut self, id: &str) -> Result<()> {
         self.action("click", format!("#{id} + button"))?;
         self.wait(&format!(
-            "() => document.getElementById({}).matches(':popover-open')",
-            json!(format!("{id}-menu"))
+            "() => document.getElementById({}).matches(':popover-open') && document.querySelector({}).getAttribute('aria-expanded') === 'true'",
+            json!(format!("{id}-menu")), json!(format!("#{id} + button"))
         ))
     }
     pub fn screenshot(&mut self, target: Option<&str>, name: &str) -> Result<PathBuf> {

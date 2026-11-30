@@ -60,6 +60,13 @@ def main():
                                 + json.dumps(appearance) + ")"
                             )
                         page = context.new_page()
+                        if os.environ.get('AGV_TEST_CPU_THROTTLE'):
+                            rate = float(os.environ['AGV_TEST_CPU_THROTTLE'])
+                            if not 1 <= rate <= 10:
+                                raise ValueError('CPU throttle must be between 1 and 10.')
+                            context.new_cdp_session(page).send(
+                                'Emulation.setCPUThrottlingRate', {'rate': rate},
+                            )
                         logs = {
                             'page_errors': [], 'console_errors': [], 'http_errors': [],
                             'wasm_requests': 0, 'loader_patches': 0, 'dialogs': [],

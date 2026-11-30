@@ -82,6 +82,7 @@ jobs:
       - name: Run browser and rollback comparisons
         env:
           AGV_PARITY_EVIDENCE: ${{ runner.temp }}/agv-parity-evidence
+          AGV_TEST_CPU_THROTTLE: '4'
         run: |
           python tests/browser/project_parity.py
           python tests/browser/model_checks.py

@@ -121,7 +121,7 @@ fn functional(browser: &mut Browser, legacy: bool) -> Result<()> {
 
     browser.eval("() => {window.__counts={input:0,change:0};const select=document.getElementById('dub-direction');select.addEventListener('input',()=>__counts.input++);select.addEventListener('change',()=>__counts.change++);}")?;
     browser.menu("dub-direction")?;
-    browser.key("Escape")?;
+    browser.close_menu()?;
     browser.menu("dub-direction")?;
     browser.choose("dub-direction", "Английский")?;
     assert_eq!(browser.value("value", "#dub-direction")?, "en");
@@ -163,9 +163,10 @@ fn functional(browser: &mut Browser, legacy: bool) -> Result<()> {
         .contains("Озвучить исходный текст"));
     browser.key("ArrowDown")?;
     browser.key("Enter")?;
+    browser.wait_for_closed_menus()?;
     assert_eq!(browser.value("value", "#dub-direction")?, "en");
     browser.menu("dub-direction")?;
-    browser.key("Escape")?;
+    browser.close_menu()?;
     assert_eq!(
         browser.call(
             json!({"op":"attribute","target":"#dub-direction + button","name":"aria-expanded"})
@@ -264,7 +265,7 @@ fn layout(browser: &mut Browser, legacy: bool, width: u32, height: u32) -> Resul
         scroll["max"].as_f64().unwrap() > 0.0 && scroll["top"].as_f64().unwrap() > 0.0,
         "Long menu did not scroll: {scroll}"
     );
-    browser.key("Escape")?;
+    browser.close_menu()?;
     browser.eval("() => {const button=document.querySelector('#dub-direction + button');const top=button.getBoundingClientRect().bottom+window.scrollY-window.innerHeight+16;window.scrollTo(0,Math.max(0,top));}")?;
     browser.menu("dub-direction")?;
     in_view(
@@ -279,7 +280,7 @@ fn layout(browser: &mut Browser, legacy: bool, width: u32, height: u32) -> Resul
             .unwrap()
             <= 0.0
     );
-    browser.key("Escape")?;
+    browser.close_menu()?;
     browser.errors(true)?;
     println!(
         "PASS layout {} {width}px: alignment, viewport, scrolling and bottom-edge opening",
