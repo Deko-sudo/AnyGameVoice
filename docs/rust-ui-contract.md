@@ -26,8 +26,13 @@ The rollback tag `stable-before-rust-ui-722835d` pins
 `ui/index.html`, `studio.css`, `themes.css`, `rust-ui-loader.js` and `rust-ui/`
 are build outputs. Do not edit them directly. The loader only imports WebAssembly,
 binds Rust exports to the existing interop names and starts the Rust application.
-It contains no model, project, theme or dubbing implementation. JavaScript under
-`tests/` is test tooling and historical parity fixtures, never an application fallback.
+It contains no model, project, theme or dubbing implementation. The browser
+regression scenarios, fixtures, assertions and PNG comparisons are maintained in
+Rust under `tools/browser-checks/`. A Python Playwright transport performs browser
+operations; neither npm nor a project-owned Node test runner is required. Small
+DOM probes and calls to existing browser exports remain JavaScript expressions
+inside the transport commands. Historical JavaScript fixtures under `tests/`
+are independent comparison references, never an application fallback.
 SVG, font and license files remain distribution assets.
 
 ## Compatibility and lifetime
@@ -75,11 +80,12 @@ python tests/browser/workflow_checks.py
 python tests/browser/setup_checks.py
 python tests/browser/project_files.py
 python tests/browser/mod_actions.py
-python tests/browser/legacy_checks.py
+python tests/browser/rust_checks.py
 ```
 
-The last command also needs Node Playwright (`NODE_PATH` can point to its installation).
-`AGV_CHROMIUM_EXECUTABLE` can select an existing Chromium for both runners. Each
+The last command builds and runs `tools/browser-checks/` with Cargo. Python
+Playwright supplies its own browser driver; separate npm installation is unnecessary.
+`AGV_CHROMIUM_EXECUTABLE` can select an existing Chromium for all runners. Each
 script starts an isolated real FastAPI server on a free local port and terminates
 it afterwards. API fixtures prevent access to real games, credentials or paid services.
 
@@ -91,6 +97,9 @@ with a four-pixel floor for small components) to differ by no more than two
 channel units out of 255. This bounds observed Chromium rounding at rounded
 control corners. Navigation retains its four-pixel limit. Layout and substantive
 color differences fail. Failed comparisons retain both PNG files as CI artifacts.
+The migrated navigation and material-menu comparisons both enforce the strict
+four-pixel, two-channel-unit limit; material-menu screenshot differences now fail
+the run instead of being reported only as warnings.
 
 Run `pytest` for Python. Set `AGV_RENPY_SDK` to run the real SDK dialogue-ID export
 check. Browser fixture synthesis and provider responses validate integration and

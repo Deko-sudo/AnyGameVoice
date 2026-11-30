@@ -68,20 +68,17 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - uses: actions/setup-node@v4
+      - uses: dtolnay/rust-toolchain@1.99.0
         with:
-          node-version: '22'
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: tools/browser-checks
       - run: pip install -e . httpx playwright==1.65.2
       - run: python -m playwright install --with-deps chromium
-      - name: Reuse the Node driver shipped with Python Playwright
-        run: |
-          python - <<'PY'
-          import os
-          from pathlib import Path
-          import playwright
-          with open(os.environ['GITHUB_ENV'], 'a') as env:
-              env.write(f'AGV_PLAYWRIGHT_MODULE={Path(playwright.__file__).parent / "driver" / "package"}\n')
-          PY
+      - run: cargo fmt --manifest-path tools/browser-checks/Cargo.toml -- --check
+      - run: cargo clippy --locked --manifest-path tools/browser-checks/Cargo.toml --all-targets -- -D warnings
+      - run: cargo test --locked --manifest-path tools/browser-checks/Cargo.toml
       - name: Run browser and rollback comparisons
         env:
           AGV_PARITY_EVIDENCE: ${{ runner.temp }}/agv-parity-evidence
@@ -94,7 +91,7 @@ jobs:
           python tests/browser/setup_checks.py
           python tests/browser/project_files.py
           python tests/browser/mod_actions.py
-          python tests/browser/legacy_checks.py
+          python tests/browser/rust_checks.py
       - name: Preserve failed screenshot comparisons
         if: failure()
         uses: actions/upload-artifact@v4

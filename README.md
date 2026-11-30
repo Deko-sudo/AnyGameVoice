@@ -6,6 +6,10 @@ Drop a game folder → Choose voices → Get AI-generated voice-overs.
 
 No ads. No tracking. No paywalls. Just modding.
 
+**[0.1.1 Update](https://github.com/Deko-sudo/AnyGameVoice/releases/tag/v0.1.1-update)**
+moves the remaining project-owned JavaScript browser test runners to Rust.
+The original 0.1.1 release remains available for rollback.
+
 ---
 
 The **0.1.1 studio interface is maintained in Rust** (`ui-rust/`) and runs as
@@ -24,6 +28,11 @@ scripts/build-rust-ui.sh
 
 Use Rust 1.99.0 for reproducible browser artifacts. See [the UI contract](docs/rust-ui-contract.md) for checks
 and the preserved rollback point.
+
+Browser regression scenarios and screenshot assertions also live in Rust, in
+`tools/browser-checks/`. Run `python tests/browser/rust_checks.py` with Cargo,
+Python Playwright and Chromium installed. Python supplies the browser transport;
+historical JavaScript fixtures remain independent visual references.
 
 ## ✨ Features
 

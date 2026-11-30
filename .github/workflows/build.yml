@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: Existing release tag to rebuild and publish without moving it
+        description: Existing vX.Y.Z or vX.Y.Z-update tag to rebuild without moving it
         type: string
         default: ''
   push:
@@ -46,8 +46,8 @@ jobs:
           python - <<'PY'
           import os, re, subprocess
           tag = os.environ['RELEASE_TAG']
-          if not re.fullmatch(r'v[0-9]+\.[0-9]+\.[0-9]+', tag):
-              raise SystemExit('Use an existing vMAJOR.MINOR.PATCH tag')
+          if not re.fullmatch(r'v[0-9]+\.[0-9]+\.[0-9]+(?:-update(?:\.[0-9]+)?)?', tag):
+              raise SystemExit('Use an existing vMAJOR.MINOR.PATCH or vMAJOR.MINOR.PATCH-update tag')
           paths = ['app', 'plugins', 'ui', 'ui-rust', 'src-tauri', 'pyproject.toml',
                    'setup.py', 'requirements.txt', 'MANIFEST.in', 'LICENSE', 'NOTICE',
                    'THIRD_PARTY_NOTICES.md', 'scripts/build_bundle.py', 'scripts/build-rust-ui.sh']

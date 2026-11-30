@@ -51,6 +51,8 @@ Thumbs.db
 # Environment
 .env
 .env.local
+.dev/
+tools/browser-checks/target/
 
 # User data
 voices/user/*

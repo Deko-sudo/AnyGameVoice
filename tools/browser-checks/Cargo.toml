@@ -1,0 +1,8 @@
+[package]
+name = "agv-browser-checks"
+version = "0.1.1"
+edition = "2021"
+
+[dependencies]
+serde_json = { version = "=1.0.154", features = ["preserve_order"] }
+png = "=0.18.1"
